@@ -57,6 +57,16 @@ func TestSettingsRealMarshal(t *testing.T) {
 	h.RequireContains("Config File")
 }
 
+func TestColorizeNilLexer(t *testing.T) {
+	got, err := colorize("plain text", nil)
+	if err != nil {
+		t.Fatalf("colorize: %v", err)
+	}
+	if strings.Contains(got, "\n") || !strings.Contains(got, "plain text") {
+		t.Fatalf("unexpected plain text highlight: %q", got)
+	}
+}
+
 func TestSettingsReadError(t *testing.T) {
 	stub(t, func() (dtconfig.Settings, error) { return dtconfig.Settings{}, errors.New("cannot read config") }, nil, nil)
 	h := navtest.New(t, Module().Root())

@@ -73,10 +73,6 @@ func colorize(text string, lexer chroma.Lexer) (string, error) {
 	var sb strings.Builder
 	for token := range tokens {
 		entry := style.Get(token.Type)
-		if entry.IsZero() {
-			sb.WriteString(token.Value)
-			continue
-		}
 		rendered := lipgloss.NewStyle().
 			Bold(entry.Bold == chroma.Yes).
 			Italic(entry.Italic == chroma.Yes).

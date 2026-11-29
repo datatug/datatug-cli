@@ -2,11 +2,12 @@ package dtsettings
 
 import (
 	"errors"
+	"iter"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v3"
 	"github.com/datatug/datatug-cli/apps/datatugapp/datatugui"
 	"github.com/datatug/datatug-core/pkg/dtconfig"
 	"github.com/tuigoff/tuigoff/pkg/nav"
@@ -56,6 +57,16 @@ func TestSettingsRealMarshal(t *testing.T) {
 	h.RequireContains("Config File")
 }
 
+func TestColorizeNilLexer(t *testing.T) {
+	got, err := colorize("plain text", nil)
+	if err != nil {
+		t.Fatalf("colorize: %v", err)
+	}
+	if strings.Contains(got, "\n") || !strings.Contains(got, "plain text") {
+		t.Fatalf("unexpected plain text highlight: %q", got)
+	}
+}
+
 func TestSettingsReadError(t *testing.T) {
 	stub(t, func() (dtconfig.Settings, error) { return dtconfig.Settings{}, errors.New("cannot read config") }, nil, nil)
 	h := navtest.New(t, Module().Root())
@@ -71,7 +82,7 @@ func TestSettingsMarshalError(t *testing.T) {
 // failingLexer cannot tokenise.
 type failingLexer struct{ chroma.Lexer }
 
-func (failingLexer) Tokenise(*chroma.TokeniseOptions, string) (chroma.Iterator, error) {
+func (failingLexer) Tokenise(string, ...chroma.TokeniseOption) (iter.Seq[chroma.Token], error) {
 	return nil, errors.New("lexer broke")
 }
 

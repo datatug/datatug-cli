@@ -3,12 +3,15 @@
 package dtsettings
 
 import (
+	"strings"
+
 	tea "charm.land/bubbletea/v2"
-	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/lexers"
+	"charm.land/lipgloss/v2"
+	"github.com/alecthomas/chroma/v3"
+	"github.com/alecthomas/chroma/v3/lexers"
+	"github.com/alecthomas/chroma/v3/styles"
 	"github.com/datatug/datatug-cli/apps/datatugapp/datatugui"
 	"github.com/datatug/datatug-core/pkg/dtconfig"
-	"github.com/tuigoff/tuigoff/pkg/highlight"
 	"github.com/tuigoff/tuigoff/pkg/nav"
 	"github.com/tuigoff/tuigoff/pkg/widgets"
 	"gopkg.in/yaml.v3"
@@ -53,9 +56,39 @@ func loadSettings() tea.Cmd {
 		} else {
 			text = string(data)
 		}
-		colored, err := highlight.Colorize(text, highlight.DefaultStyle, getLexerFn("yaml"))
+		colored, err := colorize(text, getLexerFn("yaml"))
 		return settingsLoaded{text: colored, err: err}
 	}
+}
+
+func colorize(text string, lexer chroma.Lexer) (string, error) {
+	if lexer == nil {
+		lexer = lexers.Fallback
+	}
+	tokens, err := lexer.Tokenise(text)
+	if err != nil {
+		return "", err
+	}
+	style := styles.Get("dracula")
+	var sb strings.Builder
+	for token := range tokens {
+		entry := style.Get(token.Type)
+		rendered := lipgloss.NewStyle().
+			Bold(entry.Bold == chroma.Yes).
+			Italic(entry.Italic == chroma.Yes).
+			Underline(entry.Underline == chroma.Yes)
+		if entry.Colour.IsSet() {
+			rendered = rendered.Foreground(lipgloss.Color(entry.Colour.String()))
+		}
+		lines := strings.Split(token.Value, "\n")
+		for i, line := range lines {
+			if line != "" {
+				lines[i] = rendered.Render(line)
+			}
+		}
+		sb.WriteString(strings.Join(lines, "\n"))
+	}
+	return sb.String(), nil
 }
 
 // settings shows the config file.

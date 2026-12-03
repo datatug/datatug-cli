@@ -50,6 +50,14 @@ Each project MUST be loaded via the standard project store (`v.store.GetProjectS
 
 Validation logic MUST be delegated to `project.Validate()` on the loaded `datatug.Project` value. The CLI command does NOT implement validation rules itself; it is a thin entry point. Rules are owned by `pkg/datatug-core`.
 
+#### REQ: environments-summary-in-sync
+
+After `project.Validate()` succeeds, `datatug validate` MUST check that the `environments` summary of `datatug-project.json` matches the folder `environments` (`filestore.CheckProjectEnvironmentsSummary`; the rule is owned by datatug-core, see [the environments summary](../scan/README.md#the-environments-summary)): the same environments, archived ones included, with the same ids, titles and order. A summary that differs, including a missing summary in a project that has environments, MUST fail validation (non-zero exit) with one error that names what the summary lists, what the folder holds, and one repair: `datatug validate --fix --dir '<dir>'`, with the folder quoted for a POSIX shell. The error MUST NOT carry a second, generic hint. A project made before the summary existed fails until it is repaired and committed. A check that cannot run (the folder cannot be read) MUST fail validation.
+
+#### REQ: fix-rebuilds-environments-summary
+
+With `--fix`, `datatug validate` MUST first rebuild the `environments` summary of each project it validates from the folder `environments` (`filestore.RepairProjectEnvironmentsSummary`), then validate. The repair MUST change only the bytes of that member of `datatug-project.json`, laid out as the file lays out its members (its indentation, or one line for a compact file); it MUST NOT write any other file, and MUST NOT write the project file when the summary is in sync. It logs one line when it rebuilds a summary. The repair MUST NOT leave the environment store's markers (`.datatug-environments.lock`, `.datatug-environments-owner.json`) in the project folder, so `git status` shows only the project file. In repo-root mode, `--fix` MUST refuse (non-zero exit, nothing written) a project whose real path, with links resolved, is not inside the real path of the folder given: a `.datatug.yaml` entry such as `../other` or a link out of the repository must not make it write elsewhere.
+
 #### REQ: first-failure-wins
 
 On the first validation error, the command MUST exit non-zero (`1` — runtime error, or `2` if rules introduce an InvalidArgs-class — the project-side rule set today only emits generic errors). It MUST NOT continue validating subsequent projects.
@@ -104,6 +112,18 @@ A project with a known structural error exits non-zero, and the error is describ
 **Requirements:** validate#req:repo-root-multi-project, validate#req:first-failure-wins
 
 In a repo-root layout with three projects where the second is invalid, `datatug validate` validates the first, fails on the second, and does NOT attempt to validate the third.
+
+### AC: drifted-environments-summary-fails
+
+**Requirements:** validate#req:environments-summary-in-sync
+
+A project whose folder `environments` holds an environment its `datatug-project.json` summary does not list exits non-zero, with an error that names both lists and `datatug validate --fix --dir <dir>`; after `datatug validate --fix --dir <dir>`, the same project validates. (`TestValidateFixRepairsEnvironmentsSummaryDrift`.)
+
+### AC: fix-is-a-summary-only-diff
+
+**Requirements:** validate#req:fix-rebuilds-environments-summary
+
+On a clone of `datatug/datatug-demo-project` whose `demo-project-1` summary is out of order, `datatug validate --fix` exits `0` and `git status --untracked-files=all --ignored` lists only `demo-project-1/datatug-project.json`, whose diff moves one entry of `environments` and nothing else. A second `datatug validate --fix` writes nothing. In a repository whose `.datatug.yaml` lists `../outproj`, or a link to a project outside it, `datatug validate --fix` exits non-zero and that project is not written. (`TestValidateFixRefusesProjectsOutsideTheRepoRoot`, `TestValidateFixRepairsProjectsInsideTheRepoRoot`, `TestValidateDriftErrorHasOneQuotedRepairHint`, `TestValidateFixRepairsEnvironmentsSummaryDrift`, datatug-core `TestRepairProjectEnvironmentsSummary`.)
 
 ## Open Questions
 

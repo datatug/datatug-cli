@@ -171,7 +171,8 @@ var mainScanHashes = map[string]map[string]string{
 }
 
 // mainProjectFile is the project file of main, with the time it was made in place of its value.
-const mainProjectFile = "{\n\t\"created\": {\n\t\t\"at\": \"<time>\"\n\t},\n\t\"id\": \"shop-project\",\n\t\"access\": \"private\"\n}\n"
+// Since #659 it ends with the summary of the folder environments.
+const mainProjectFile = "{\n\t\"created\": {\n\t\t\"at\": \"<time>\"\n\t},\n\t\"id\": \"shop-project\",\n\t\"access\": \"private\",\n\t\"environments\": [\n\t\t{\n\t\t\t\"id\": \"local\"\n\t\t}\n\t]\n}\n"
 
 func TestScanJourneyIntoACleanFolderWritesWhatMainWrote(t *testing.T) {
 	for _, driver := range scanDriverJourneys {

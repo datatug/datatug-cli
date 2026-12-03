@@ -42,6 +42,10 @@ A user could re-run `scan` to refresh them, but `scan` requires database connect
 
 `render` MUST load the project via the standard project store and save it back via the same store. It MUST NOT connect to any database, and MUST NOT change any metadata-bearing file content. Only generated artifacts (e.g., `README.md` files) MAY change as a side effect of save.
 
+#### REQ: rebuilds-environments-summary
+
+`render` stores the project file, so it MUST rebuild the `environments` summary of `datatug-project.json` from the folder `environments` (see [the environments summary](../scan/README.md#the-environments-summary)). Like every store of a project, it MUST write a metadata file only when its value changes, keeping the file's indentation, and MUST edit an existing project file member by member (datatug-core). `render` also regenerates the `README.md` files, which is why the repair `validate` names is the summary-only `datatug validate --fix`.
+
 #### REQ: idempotent
 
 Re-running `datatug render` on a project that has already been rendered with the current CLI version MUST be a no-op on disk (the generated files MUST be byte-identical to the prior render).
@@ -94,6 +98,12 @@ Two back-to-back `datatug render` invocations against the same project produce b
 **Requirements:** render#req:load-without-scan
 
 `datatug render` against any project MUST NOT open any network socket. Verifiable by running under `strace`/`dtruss` with no network syscalls expected.
+
+### AC: repairs-environments-summary
+
+**Requirements:** render#req:rebuilds-environments-summary
+
+In a project whose `datatug-project.json` lists no environment of its folder `environments`, `datatug render --dir <dir>` exits `0` and the project file's `environments` then lists every environment of the folder, and `datatug validate` passes. A project file whose value does not change keeps its bytes. (`TestRenderRebuildsEnvironmentsSummary`, `TestCov100fRenderCommand`.)
 
 ## Open Questions
 

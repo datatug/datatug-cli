@@ -36,8 +36,8 @@ func TestCovDRenderCommandActionReloadsAndSavesProject(t *testing.T) {
 
 	after, err := os.ReadFile(projectFile)
 	require.NoError(t, err)
-	assert.NotEqual(t, `{"id":"render-p","access":"private","created":{"at":"2026-01-02T03:04:05Z"}}`, string(after), "project file must be rewritten by the save")
-	assert.Contains(t, string(after), `"id": "render-p"`)
+	// A project file whose value does not change is not rewritten (#662).
+	assert.Equal(t, `{"id":"render-p","access":"private","created":{"at":"2026-01-02T03:04:05Z"}}`, string(after), "an unchanged project file must keep its bytes")
 	assert.FileExists(t, filepath.Join(dir, "README.md"), "render must regenerate readme.md")
 }
 
@@ -52,8 +52,12 @@ func TestCovDRenderCommandActionSaveFailure(t *testing.T) {
 	covDSkipIfRoot(t)
 	dir := covDInitProject(t, "render-p")
 	projectFile := covDRenderCompactProject(t, dir)
+	// A stale environments summary makes the save change the project file.
+	require.NoError(t, os.WriteFile(projectFile, []byte(`{"id":"render-p","access":"private","created":{"at":"2026-01-02T03:04:05Z"},"environments":[{"id":"gone"}]}`), 0o600))
 	covDRenderWithDir(t, dir)
-	covDChmod(t, projectFile, 0o400) // readable, so the load works, but it cannot be rewritten
+	// The project file is replaced atomically (a temporary file renamed over
+	// it), so a read-only folder, not a read-only file, stops the save.
+	covDChmod(t, dir, 0o500)
 	err := renderCommandAction(nil, nil)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "failed to save datatug project")

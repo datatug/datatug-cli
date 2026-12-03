@@ -312,8 +312,10 @@ func TestCov100fRenderCommand(t *testing.T) {
 	t.Run("load and save", func(t *testing.T) {
 		dir := t.TempDir()
 		projectFile := filepath.Join(dir, "datatug-project.json")
+		// A stale environments summary is the change the save writes back;
+		// the rest of the compact file keeps its bytes (#662).
 		compact := `{"id":"render-p","access":"private","created":{"at":"2026-01-02T03:04:05Z"}}`
-		require.NoError(t, os.WriteFile(projectFile, []byte(compact), 0o600))
+		require.NoError(t, os.WriteFile(projectFile, []byte(strings.TrimSuffix(compact, "}")+`,"environments":[{"id":"gone"}]}`), 0o600))
 		cov100fSetVar(t, &renderInitProject, func(v *renderCommand) error {
 			v.ProjectDir = dir
 			return nil
@@ -321,8 +323,7 @@ func TestCov100fRenderCommand(t *testing.T) {
 		require.NoError(t, renderCommandAction(nil, nil))
 		saved, err := os.ReadFile(projectFile)
 		require.NoError(t, err)
-		assert.NotEqual(t, compact, string(saved), "the project must be saved back")
-		assert.Contains(t, string(saved), `"id": "render-p"`)
+		assert.Equal(t, compact, string(saved), "the project must be saved back, changing only the summary")
 	})
 }
 

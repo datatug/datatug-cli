@@ -9,6 +9,7 @@ import (
 
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
 	"github.com/datatug/datatug-cli/pkg/pipelines"
+	"github.com/julienschmidt/httprouter"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -118,6 +119,15 @@ func TestPipelinesAPI_DatasetsJoinTwoSourcesInDuckDB(t *testing.T) {
 	refused(t, api.call(http.MethodPost, "/pipeline-datasets/nope/refresh", api.runBody(nil)), http.StatusNotFound, "NOT_FOUND")
 	refused(t, api.call(http.MethodPost, "/pipeline-datasets/customers/refresh", map[string]any{}), http.StatusBadRequest, "MISSING_PARAMETER")
 
+	// Deleting a dataset changes the project's data: --allow-writes, never an agent.
+	writable := api.router
+	api.router = httprouter.New()
+	registerRoutes("", api.router, nil, false, Capabilities{})
+	refused(t, api.call(http.MethodDelete, "/pipeline-datasets/web-orders", nil), http.StatusForbidden, "ACCESS_DENIED")
+	api.router = writable
+	api.agent = true
+	refused(t, api.call(http.MethodDelete, "/pipeline-datasets/web-orders", nil), http.StatusForbidden, "ACCESS_DENIED")
+	api.agent = false
 	into[pipelineChangeResponse](t, api.call(http.MethodDelete, "/pipeline-datasets/web-orders", nil), http.StatusOK)
 	refused(t, api.call(http.MethodDelete, "/pipeline-datasets/web-orders", nil), http.StatusNotFound, "NOT_FOUND")
 
@@ -129,12 +139,17 @@ func TestPipelinesAPI_DatasetsJoinTwoSourcesInDuckDB(t *testing.T) {
 	foreign := into[pipelines.Dataset](t, api.call(http.MethodGet, "/pipeline-datasets/customers", nil), http.StatusOK)
 	assert.False(t, foreign.Readable)
 	assert.NotEmpty(t, foreign.Unreadable)
-	require.NotNil(t, foreign.WrittenBy)
-	assert.Equal(t, "alice", foreign.WrittenBy.Principal)
+	assert.Nil(t, foreign.WrittenBy, "who wrote it is not shown")
+	assert.Zero(t, foreign.Rows)
+	assert.Empty(t, foreign.Columns)
+	refused(t, api.call(http.MethodDelete, "/pipeline-datasets/customers", nil), http.StatusForbidden, "ACCESS_DENIED")
+	refused(t, api.call(http.MethodPost, "/pipeline-datasets/customers/refresh", api.runBody(nil)), http.StatusForbidden, "ACCESS_DENIED")
 	status = api.run("rank", nil)
 	require.Equal(t, pipelines.StateFailed, status.State)
 	assert.Equal(t, "E_PERMISSION", status.Error.Code)
-	assert.Equal(t, "ranked", status.Error.Node)
+	// It neither reads alice's datasets nor writes over hers: whichever
+	// node is refused first fails the run.
+	assert.Contains(t, []string{"ranked", "keep"}, status.Error.Node)
 	api.scope = configureSemanticSession(t, api.dir, api.project, "alice", []string{"admin"})
 	assert.Equal(t, http.StatusOK, api.call(http.MethodGet, "/pipeline-datasets/customers/rows", nil).Code, "the same principal and policies, in a new session")
 

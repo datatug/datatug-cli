@@ -20,7 +20,7 @@ status: Draft
 datatug pipe list     [--source std|builtin|project] [--json] [--project <id>]
 datatug pipe show     <ref> [--json]
 datatug pipe validate [id...] [--json]
-datatug pipe test     [id] [--json]
+datatug pipe test     [id] [--grant <permission>]... [--json]
 datatug pipe search   [text] [--language <l>] [--runtime <r>] [--license <l>] [--deprecated] [--limit <n>] [--registry <index>] [--offline] [--json]
 datatug pipe import   <publisher>/<name>[@<range>] [--as <id>] [--replace] [--registry <index>] [--offline] [--json]
 ```
@@ -33,7 +33,7 @@ datatug pipe import   <publisher>/<name>[@<range>] [--as <id>] [--replace] [--re
 
 #### REQ: validate-and-test
 
-`validate` MUST report every finding as `CODE: message (file:line:column, path)` with its hint on stderr and exit 1 when a pipe is not valid. `test` MUST run the test files of the pipes, print one line per case and exit 1 when a case fails.
+`validate` MUST report every finding as `CODE: message (file:line:column, path)` with its hint on stderr and exit 1 when a pipe is not valid. `test` MUST run the test files of the pipes, print one line per case and exit 1 when a case fails. A case MUST take its permissions only from `--grant` (as `pipeline run`), never from the `grants:` of its test file, and MUST run without the variables and secrets of the environment; a case whose target needs a permission that was not granted, or whose pipeline file writes `grants:`, does not run and is reported with the reason.
 
 #### REQ: registry
 

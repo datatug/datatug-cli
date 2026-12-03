@@ -271,10 +271,21 @@ func TestDatasetRowsAreReadOnlyUnderTheSessionThatWroteThem(t *testing.T) {
 	for _, other := range []Access{{Principal: "bob", Context: "ctx-bob"}, {Principal: "alice", Context: "ctx-alice-narrower"}, {Principal: "nobody"}} {
 		k.open(Options{Queries: queries, Datasets: store, Access: other})
 		seen, err := k.w.Dataset(ctx, "customer-orders")
-		require.NoError(t, err, "what exists and who wrote it stays visible")
-		assert.False(t, seen.Readable)
-		assert.Contains(t, seen.Unreadable, "written under another principal or other policies")
-		assert.Equal(t, "alice", seen.WrittenBy.Principal)
+		require.NoError(t, err, "that it exists stays visible")
+		listed, err := k.w.Datasets(ctx)
+		require.NoError(t, err)
+		require.Len(t, listed, 1)
+		for _, d := range []Dataset{*seen, listed[0]} {
+			assert.False(t, d.Readable)
+			assert.Contains(t, d.Unreadable, "written under another principal or other policies")
+			assert.Nil(t, d.WrittenBy, "nor who wrote it")
+			assert.Zero(t, d.Rows, "nor how many rows it has")
+			assert.Zero(t, d.Bytes)
+			assert.Zero(t, d.FileBytes)
+			assert.Empty(t, d.Columns, "nor its columns")
+			assert.Empty(t, d.Sources, "nor where its rows came from")
+			assert.Equal(t, "orders", d.PipelineID)
+		}
 		_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
 		require.Error(t, err)
 		assert.Equal(t, errs.Permission, errs.CodeOf(err))
@@ -283,12 +294,24 @@ func TestDatasetRowsAreReadOnlyUnderTheSessionThatWroteThem(t *testing.T) {
 			require.Equal(t, StateFailed, status.State, pipeline)
 			assert.Equal(t, "E_PERMISSION", status.Error.Code)
 			assert.Equal(t, "read", status.Error.Node)
-			assert.Contains(t, status.Error.Hint, "refresh the dataset")
+			assert.Contains(t, status.Error.Hint, "the owner of the project")
 			preview, err := run.Preview("", DirectionOutputs, "rows")
 			require.NoError(t, err)
 			assert.Empty(t, preview.Items, "not one row left the store")
 		}
+		// Nor does it delete the dataset, replace it or refresh it.
+		assert.Equal(t, errs.Permission, errs.CodeOf(k.w.DeleteDataset("customer-orders")))
+		_, status := k.run("orders", RunRequest{Inputs: map[string][]json.RawMessage{"orders": rawItems(`{"customer":2,"total":9}`)}})
+		require.Equal(t, StateFailed, status.State)
+		assert.Equal(t, "E_PERMISSION", status.Error.Code)
+		assert.Equal(t, "store", status.Error.Node)
+		_, err = k.m.Refresh(ctx, k.w, "customer-orders", input)
+		assert.Equal(t, errs.Permission, errs.CodeOf(err))
 	}
+	k.open(Options{Queries: queries, Datasets: store, Access: alice})
+	kept, err := k.w.DatasetPreview(ctx, "customer-orders", 10)
+	require.NoError(t, err)
+	assert.Equal(t, []json.RawMessage{json.RawMessage(`{"customer":1,"total":5}`)}, kept.Items, "alice's snapshot is intact")
 
 	// The owner of the project reads every dataset; what the owner writes
 	// without a session context is the owner's alone.
@@ -307,11 +330,19 @@ func TestDatasetRowsAreReadOnlyUnderTheSessionThatWroteThem(t *testing.T) {
 	_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
 	assert.Equal(t, errs.Permission, errs.CodeOf(err))
 
-	// Writing it again under this session makes it this session's.
+	// Nor does this session write it again: the owner deletes it first.
+	_, status = k.run("orders", input)
+	require.Equal(t, StateFailed, status.State)
+	assert.Equal(t, "E_PERMISSION", status.Error.Code)
+	k.open(Options{Queries: queries, Datasets: store, Access: Access{Operator: true}})
+	require.NoError(t, k.w.DeleteDataset("customer-orders"))
+	k.open(Options{Queries: queries, Datasets: store, Access: alice})
 	_, status = k.run("orders", input)
 	require.Equal(t, StateCompleted, status.State)
 	_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
 	require.NoError(t, err)
+	// The session that wrote it deletes it.
+	require.NoError(t, k.w.DeleteDataset("customer-orders"))
 }
 
 // A dataset sink stops on an input that fails, and a store that cannot be

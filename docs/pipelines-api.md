@@ -12,15 +12,34 @@ project, runs with previews and logs, and pipeline datasets. The same JSON shape
   `Authorization: Bearer <session token>`; the Host must be a loopback name or the served host, and a
   foreign Origin is refused (403). Nothing here is special to pipelines.
 - **Capabilities**
-  - Routes that change the project (`PUT`/`DELETE /pipelines/...`, `POST /pipes/import`) need
-    `datatug serve --allow-writes`; without it they answer 403 `ACCESS_DENIED`.
-  - Routes that return rows (`.../preview`, `/pipeline-datasets/:name/rows`) are refused to an agent
-    (a request with the agent header): 403 `FIELD_PROTECTION_RAW_REFUSED`.
+  - Routes that change the project or its data (`PUT`/`DELETE /pipelines/...`, `POST /pipes/import`,
+    `DELETE /pipeline-datasets/:name`) need `datatug serve --allow-writes`; without it they answer 403
+    `ACCESS_DENIED`. An agent does not delete a pipeline dataset.
+  - Routes that return rows or what a pipe produced (`.../preview`, `.../logs`,
+    `/pipeline-datasets/:name/rows`, `POST /pipes/test`) are refused to an agent (a request with the
+    agent header): 403 `FIELD_PROTECTION_RAW_REFUSED`.
   - **Which pipes may run with permissions is decided by the operator of the server, never by a
     request.** A pipe that starts a process (`script` in Python, R or Node, `executable`) or calls a
     remote service (`http`) runs only when the operator allowed it (see [Allowed pipes](#allowed-pipes));
     by default none is. `grants` in the body of a run or of a validation answers 403. Pipes that run
     inside the host (builtins, `std:`, expressions, Starlark scripts) need nothing.
+  - **An allowed pipe that starts a process is not sandboxed.** OpenFlange checks what a manifest
+    declares before the process starts; it cannot stop the process from doing more. The process runs
+    as the user who runs the server, with all of that user's authority: it can read and write that
+    user's files, reach the network and start other processes. Allow only pipes whose code you have
+    read, as you would before running them yourself. An entry narrowed to a path trusts whatever is
+    at that path, now and after it changes (`POST /pipes/import` does not write over an allowed path;
+    a `git pull` or another editor can).
+  - **Grants come from the operator only, never from a document of the project.** A node of a
+    `pipeline.yaml` (or of the pipeline file of a composite pipe) that writes `grants:` does not
+    validate (`E_PERMISSION` on the node, path `nodes.<id>.grants`), so it is neither saved as clean
+    nor run. The grants of a pipe test file are ignored.
+  - Every allowed pipe is judged on its own: an entry grants that pipe what its manifest declares and
+    nothing to the other nodes of the pipeline. The `std:` pipes whose permissions follow from their
+    parameters (`std:file-source`, `std:file-sink`, `std:http-source`) do not run on a server; on the
+    command line they run with `--grant`.
+  - Processes get an explicit, minimal environment (`PATH`, `HOME`, `LANG`, `TMPDIR`); the variables
+    and secrets of the server are not passed on.
   - Rows of a pipeline dataset are read only under the session that wrote it (see
     [Pipeline datasets](#pipeline-datasets)).
   - Query nodes read through the path of `POST /exec/run_query`: the session, policies and labels of
@@ -44,7 +63,7 @@ project, runs with previews and logs, and pipeline datasets. The same JSON shape
   | Status | `error.code` | When |
   |---|---|---|
   | 400 | `MISSING_PARAMETER`, `INVALID_REQUEST` | A missing `project`/`ref`/`environment`/`securityContextId`; a bad body; any finding of the engine (`details.problems`); a save of a pipeline that does not validate, without `draft` (`details.validation`); a run of a draft |
-  | 403 | `ACCESS_DENIED`, `FIELD_PROTECTION_RAW_REFUSED` | No write capability; `grants` in a request; a run that uses a pipe the operator has not allowed (`details.problems[]` with `E_PERMISSION`, the node and the flag that would allow it); rows of a dataset written under another session; rows asked by an agent |
+  | 403 | `ACCESS_DENIED`, `FIELD_PROTECTION_RAW_REFUSED` | No write capability; `grants` in a request or in a pipeline file; a run that uses a pipe the operator has not allowed (`details.problems[]` with `E_PERMISSION`, the node and the flag that would allow it); a dataset written under another session (its rows, a refresh, a delete, a run that would write it again); an import over a pipe allowed by its path; rows, logs or tests asked by an agent |
   | 404 | `NOT_FOUND` | Unknown project, pipeline, pipe, run or dataset (`details.problems[0].hint` often has `did you mean`) |
   | 409 | `REVISION_CONFLICT`, `STALE_CONTEXT` | `ifHash`/`If-Match` does not match; the dataset is being written; `securityContextId` is not the session's |
   | 429 | `TOO_MANY_RUNS` | 8 runs are in progress |
@@ -181,9 +200,15 @@ Reads the registry index (the server fetches it; no project content is sent).
 
 No body. Validates the named project pipes, or all. `{"ok": false, "pipes": {"mask-email": Validation, "lowercase": Validation}}`.
 
-### POST /pipes/test?id=
+### POST /pipes/test?id= (not for agents)
 
-No body. Runs the test files of one project pipe, or of all.
+No body. Runs the test files of one project pipe, or of all, under the same rules as a run: a case
+whose target needs a permission runs only when the operator allowed that pipe, and gets what its
+manifest declares; the `grants:` of the test file are ignored; no variable or secret of the server is
+passed. A case that does not run is `{"status": "not run", "passed": false, "failures": [{"message": "..."}]}`
+with the reason. The
+target of a case must lie in the project, and a test on the server does not read or write project
+data (`builtin:datatug/*` pipes). Tests resolve offline: they fetch nothing.
 `{"passed": 3, "failed": 0, "files": 1, "results": [{"file": "pipes/lowercase/tests/lowercase.test.yaml", "name": "ascii", "line": 4, "passed": true, "durationMs": 1, "status": "passed"}]}`;
 a failed case has `error` or `failures: [{port?, message, diff?}]`.
 
@@ -191,7 +216,9 @@ a failed case has `error` or `failures: [{port?, message, diff?}]`.
 
 Body `{"reference": "acme/lowercase@^0.1", "as": "lower", "replace": false}`. Copies the pipe into
 `pipes/<id>/` and pins it in `openflange.lock.yaml`. Answers `{"pipe": PipeContract, "lockfile": "openflange.lock.yaml", "warnings": []}`.
-The server fetches the pipe from the registry.
+The server fetches the pipe from the registry. An import does not write into a folder that the
+operator allows by its path (`--allow-pipes=python:pipes/score`): 403 `ACCESS_DENIED`; import it under
+another id, or the operator removes the entry first.
 
 ## Pipelines
 
@@ -329,7 +356,9 @@ When `ok`, `plan` is the compiled plan of the engine: `{spec, target, inputs, ou
 nodes: {<id>: {pipe, resolved, pipeId, version, adapter, implementation, language?, location, parameters,
 enabledInputs, enabledOutputs}}, edges: [{from, to, mediaType, conversion}], warnings}`. Validation is
 cheap (it runs nothing and reads no database); call it on every edit, debounced. A node whose pipe the
-operator has not allowed is an error `E_PERMISSION` with `node` set and the flag in `hint`.
+operator has not allowed is an error `E_PERMISSION` with `node` set and the flag in `hint`. A validation
+fetches nothing and clones nothing: a pipe that is not in the project, the cache or the lockfile is
+reported as not found until it is imported (a save and a run resolve it).
 
 ### Allowed pipes
 
@@ -346,7 +375,8 @@ datatug serve --allow-pipes=r,python:pipes/score/score.py
   startup. (There is no `duckdb` or `shell` runtime in OpenFlange: a shell script is an `executable`
   pipe, and the DuckDB pipes are DataTug builtins that need no entry.)
 - An allowed pipe gets **exactly the permissions its manifest declares** (a process, the declared
-  network hosts, the declared file paths) and nothing more. A pipe that is not on the list and needs a
+  network hosts, the declared file paths) and nothing more; the other nodes of the pipeline get none of
+  them. Once it runs a process, nothing confines that process (see Capabilities above). A pipe that is not on the list and needs a
   permission does not run: the run is refused before anything starts (403, `E_PERMISSION`, with the
   node and the flag that would allow it). An `http` pipe needs its own entry.
 - Entries only add. `python` covers every Python pipe, so `python,python:pipes/score` is the same as
@@ -395,7 +425,11 @@ added beside `entries`, without changing what exists.
 ## Runs
 
 A run lives in the memory of the server: the latest 50 are kept, at most 8 run at once, and a restart
-forgets them. It does not end when the request that started it ends.
+forgets them. It does not end when the request that started it ends. A run lasts at most one hour:
+then it is cancelled. When the server shuts down (Ctrl+C, SIGTERM, `--idle-timeout`) its runs are
+cancelled; cancelling a run stops the processes its pipes started, with their children (the process
+group). A preview keeps an item above 64 KiB as `{"$truncated": true, "bytes": n}` only, and a run
+keeps at most 16 MiB of items for its previews; everything is still counted.
 
 ### POST /pipelines/:id/runs
 
@@ -487,7 +521,7 @@ while the run is active.
  "next": 1, "dropped": false}
 ```
 
-Pass `next` as `since` to read on. The last 1000 entries are kept; `dropped` says that older ones were
+Not for agents: a diagnostic can quote the items a node read. Pass `next` as `since` to read on. The last 1000 entries are kept; `dropped` says that older ones were
 lost. Levels: `info`, `warn`, `error`. Policy notes of the query path (filtered rows, hidden columns)
 are logged on the query node.
 
@@ -522,8 +556,12 @@ them**: `.../rows` answers 403 `ACCESS_DENIED` and a `builtin:datatug/dataset-so
 `E_PERMISSION` when the context differs, because the rows were filtered and masked for the writer and
 the reader may be allowed less. The local owner of the project (the person who runs the server
 without a restricting policy set; never an agent) reads every dataset. A dataset written before this
-rule has no `writtenBy` and is readable by the local owner only. Refreshing a dataset writes it under
-the session that refreshes. The list and the metadata stay visible to every session.
+rule has no `writtenBy` and is readable by the local owner only. Only a session that may read a
+dataset refreshes it, deletes it or writes it again from a run (403 `ACCESS_DENIED` and `E_PERMISSION`
+otherwise): another session's snapshot is not replaced. To take one over, the owner deletes it first.
+Every session sees that a dataset exists (its name, pipeline, node, run, times, freshness); for a
+dataset it may not read, `rows`, `bytes` and `fileBytes` are 0, `columns` and `sources` are empty and
+`writtenBy` is left out.
 
 `freshness.stale` is true with `reason` `pipeline-changed` or `pipeline-missing`. `table` is the name of
 the dataset in the SQL of `builtin:datatug/dataset-source`. With `available: false`, `unavailable` is the reason.
@@ -542,9 +580,9 @@ One dataset (the object above).
 Body as for a run (`environment`, `securityContextId`, optional `parameters`). Runs the pipeline that
 wrote the dataset: 202 with its **RunStatus** and `Location` of the run.
 
-### DELETE /pipeline-datasets/:name
+### DELETE /pipeline-datasets/:name (needs `--allow-writes`, not for agents)
 
-`{"ok": true}`. Removes the dataset from the host. It is not a project write.
+`{"ok": true}`. Removes the dataset from the host, when this session may read it (or for the owner).
 
 ## A designer session
 

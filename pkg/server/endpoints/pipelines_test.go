@@ -296,6 +296,10 @@ func TestPipelinesAPI_DesignValidateRunAndPreview(t *testing.T) {
 	assert.Equal(t, status.RunID, logs.RunID)
 	assert.NotNil(t, logs.Entries)
 	refused(t, api.call(http.MethodGet, runPath+"/logs?since=x", nil), http.StatusBadRequest, "INVALID_REQUEST")
+	// Diagnostics can carry values of rows: an agent reads them no more than a preview.
+	api.agent = true
+	refused(t, api.call(http.MethodGet, runPath+"/logs", nil), http.StatusForbidden, "FIELD_PROTECTION_RAW_REFUSED")
+	api.agent = false
 	runs := into[pipelineRunsResponse](t, api.call(http.MethodGet, "/pipelines/customer-emails/runs", nil), http.StatusOK)
 	require.Len(t, runs.Runs, 1)
 	assert.Equal(t, status.RunID, runs.Runs[0].RunID)

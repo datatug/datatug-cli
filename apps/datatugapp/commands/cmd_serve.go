@@ -431,7 +431,12 @@ func serveCommandAction(cmd *cobra.Command, _ []string) error {
 			_, _ = fmt.Printf("failed to open browser with URL=%v: %v\n", url, err)
 		}
 	}
-	// TODO: implement graceful shutdown
+	// Ctrl+C (or SIGTERM) shuts the server down: the pipeline runs stop, with
+	// the processes they started, which a signal to this process alone does
+	// not reach. A second signal ends the process as usual.
+	interrupt, _, stop := interruptContext(context.Background())
+	defer stop()
+	httpServer.Interrupt = interrupt
 	return serveStartHTTP(&httpServer, pathsByID, host, port, session, caps)
 }
 

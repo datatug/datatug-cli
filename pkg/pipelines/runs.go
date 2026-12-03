@@ -35,11 +35,24 @@ const (
 	MaxActiveRuns = 8
 )
 
+// maxRunPreviewBytes bounds the bytes of the items one run keeps for its
+// previews, over all its ports; every item is still counted. A variable for
+// tests.
+var maxRunPreviewBytes = 16 << 20
+
+// keptItem is an item a run keeps for a preview. An item above
+// MaxPreviewItemBytes is kept as its size only.
+type keptItem struct {
+	item stream.Item
+	// size is the size of an item that was not kept; 0 for a kept item.
+	size int
+}
+
 // capture is what the tap keeps of one output: its counters and first items.
 type capture struct {
 	records int64
 	bytes   int64
-	items   []stream.Item
+	items   []keptItem
 }
 
 // Run is one execution of a pipeline. Every method is safe for concurrent use.
@@ -58,7 +71,9 @@ type Run struct {
 	// tap points whose items arrive there.
 	producers map[string][]runner.TapPoint
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// kept is the size of the items kept for previews (maxRunPreviewBytes).
+	kept     int
 	revision int64
 	changed  chan struct{}
 	started  time.Time
@@ -106,10 +121,17 @@ func (r *Run) Observe(at runner.TapPoint, b stream.Batch) bool {
 	c.records += int64(b.Len())
 	c.bytes += int64(b.Bytes())
 	for _, item := range b.All() {
-		if len(c.items) >= r.limit {
+		if len(c.items) >= r.limit || r.kept >= maxRunPreviewBytes {
 			break
 		}
-		c.items = append(c.items, item)
+		size := len(item.Bytes())
+		if size > MaxPreviewItemBytes {
+			c.items = append(c.items, keptItem{size: size})
+			continue
+		}
+		// A copy: the item must not hold the batch it came in.
+		c.items = append(c.items, keptItem{item: stream.Raw(bytes.Clone(item.Bytes()))})
+		r.kept += size
 	}
 	return true
 }
@@ -349,13 +371,18 @@ func inferColumns(items []json.RawMessage) []PreviewColumn {
 }
 
 // previewItems turns captured items into the JSON values of a preview.
-func (r *Run) previewItems(kind stream.Kind, captured []stream.Item) (items []json.RawMessage, redacted int) {
+func (r *Run) previewItems(kind stream.Kind, captured []keptItem) (items []json.RawMessage, redacted int) {
 	items = make([]json.RawMessage, 0, len(captured))
 	if kind == stream.Binary || kind == stream.Batches {
 		return items, 0
 	}
-	for _, item := range captured {
-		raw := item.Bytes()
+	for _, kept := range captured {
+		if kept.size > 0 {
+			raw, _ := json.Marshal(map[string]any{"$truncated": true, "bytes": kept.size})
+			items = append(items, raw)
+			continue
+		}
+		raw := kept.item.Bytes()
 		if kind == stream.Text || !json.Valid(raw) {
 			raw, _ = json.Marshal(string(raw))
 		}
@@ -426,7 +453,7 @@ func (r *Run) Preview(node, direction, port string) (*Preview, error) {
 	}
 	p.Kind = string(kind)
 	r.mu.Lock()
-	var captured []stream.Item
+	var captured []keptItem
 	for _, point := range points {
 		if len(points) > 1 || direction == DirectionInputs || node == "" {
 			p.Producers = append(p.Producers, point.String())
@@ -511,9 +538,37 @@ func producersOf(plan *pipeline.Plan, prefix string, outer map[string][]runner.T
 // Manager keeps the runs of one host: at most MaxRuns, the oldest ended run
 // making room for a new one.
 type Manager struct {
-	mu    sync.Mutex
-	runs  map[string]*Run
-	order []string
+	// RunTimeout, when positive, is the longest a run lasts: it is
+	// cancelled then. Set it before the first run.
+	RunTimeout time.Duration
+
+	mu       sync.Mutex
+	runs     map[string]*Run
+	order    []string
+	shutdown bool
+}
+
+// Shutdown cancels every run in progress, starts no other, and waits until
+// they have ended (their processes stopped) or ctx is done.
+func (m *Manager) Shutdown(ctx context.Context) error {
+	m.mu.Lock()
+	m.shutdown = true
+	runs := make([]*Run, 0, len(m.runs))
+	for _, run := range m.runs {
+		runs = append(runs, run)
+	}
+	m.mu.Unlock()
+	for _, run := range runs {
+		run.Cancel()
+	}
+	for _, run := range runs {
+		select {
+		case <-run.Done():
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
 }
 
 // NewManager creates an empty run registry.
@@ -576,6 +631,9 @@ func ended(r *Run) bool {
 
 // admit makes room for one more run. Must be called with m.mu held.
 func (m *Manager) admit() error {
+	if m.shutdown {
+		return errs.New(errs.Unsupported, "the host is shutting down; it starts no run")
+	}
 	active := 0
 	for _, run := range m.runs {
 		if !ended(run) {
@@ -694,6 +752,9 @@ func (m *Manager) Start(ctx context.Context, w *Workspace, pipelineID string, re
 	m.mu.Unlock()
 
 	runCtx, cancel := context.WithCancel(withRunInfo(ctx, run.info))
+	if m.RunTimeout > 0 {
+		runCtx, cancel = context.WithTimeout(withRunInfo(ctx, run.info), m.RunTimeout)
+	}
 	run.cancel = cancel
 	go func() {
 		defer cancel()

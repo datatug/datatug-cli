@@ -76,6 +76,10 @@ func (w *Workspace) Import(ctx context.Context, req ImportRequest) (*ImportResul
 	if err := datatug.ValidatePipelineID("pipe", id); err != nil {
 		return nil, errs.New(errs.Param, "%s", err.Error()).WithHint("choose the id of the project pipe with `as`")
 	}
+	if entry := w.allowedByPath(id); entry != "" {
+		return nil, errs.New(errs.Permission, "the operator allows %s/%s by its path (`%s`): an import does not put other files there", storage.PipesFolder, id, entry).
+			WithHint("import it under another id (`as`); to replace the pipe, the operator removes the entry first")
+	}
 	if _, err := w.store.LoadPipe(ctx, id); err == nil && !req.Replace {
 		return nil, errs.New(errs.Duplicate, "the project already has a pipe %q", id).WithHint("import it under another id (`as`), or replace it")
 	}
@@ -126,6 +130,22 @@ func (w *Workspace) Import(ctx context.Context, req ImportRequest) (*ImportResul
 	return &ImportResult{Pipe: *pipe, Lockfile: resolve.LockFileName, Warnings: warnings}, nil
 }
 
+// allowedByPath is the entry of the operator's allow-list that names the
+// folder of the project pipe id, or a file in it; "" when none does. Such an
+// entry trusts whatever is at that path.
+func (w *Workspace) allowedByPath(id string) string {
+	if w.opts.AllowPipes == nil {
+		return ""
+	}
+	folder := storage.PipesFolder + "/" + id
+	for _, entry := range w.opts.AllowPipes.Entries {
+		if entry.Path == folder || strings.HasPrefix(entry.Path, folder+"/") {
+			return entry.String()
+		}
+	}
+	return ""
+}
+
 // TestPipes runs the portable tests of one project pipe, or of all of them
 // when id is "". A test case is granted what the person who runs the tests
 // grants (grants, as `--grant` takes them) on the command line, or what the
@@ -156,6 +176,7 @@ func (w *Workspace) TestPipes(ctx context.Context, id string, grants []string, o
 	} else if _, err := os.Stat(target); err != nil {
 		return &TestResult{Results: []TestCase{}}, nil
 	}
+	defer w.offlineCheck()()
 	files, err := pipetestDiscover(target)
 	if err != nil {
 		return nil, err
@@ -295,9 +316,26 @@ func (w *Workspace) dataset(ctx context.Context, p pipedatasets.Provenance) Data
 	d := Dataset{Provenance: p, Freshness: pipedatasets.FreshnessOf(p, w.PipelineHash(ctx, p.PipelineID)), Table: pipedatasets.TableIdentifier(p.Name)}
 	if err := w.mayReadRows(p); err != nil {
 		d.Unreadable = errs.As(err, errs.Permission).Message
+		// What its rows are like is what a session that may not read them
+		// does not learn: their number, columns and sources, and its writer.
+		d.Rows, d.Bytes, d.FileBytes, d.Wrapped = 0, 0, 0, false
+		d.Columns, d.Sources, d.WrittenBy = []pipedatasets.Column{}, []pipedatasets.Source{}, nil
 	}
 	d.Readable = d.Unreadable == ""
 	return d
+}
+
+// datasetOwnersHint says who may use a dataset another session wrote.
+const datasetOwnersHint = "only the session that wrote it (the same principal and policies), or the owner of the project, reads it, writes it again or deletes it"
+
+// mayWrite refuses to replace or delete a dataset whose rows this session
+// may not read: another session's snapshot is not this session's to destroy.
+func (w *Workspace) mayWrite(p pipedatasets.Provenance, action string) error {
+	if w.mayReadRows(p) != nil {
+		return errs.New(errs.Permission, "the pipeline dataset %q was written under another session; this session does not %s it", p.Name, action).
+			WithHint("%s", datasetOwnersHint)
+	}
+	return nil
 }
 
 // mayReadRows decides whether this host's session reads the rows of a
@@ -311,10 +349,10 @@ func (w *Workspace) mayReadRows(p pipedatasets.Provenance) error {
 		return nil
 	case p.WrittenBy == nil || p.WrittenBy.Context == "":
 		return errs.New(errs.Permission, "the pipeline dataset %q does not record the session that wrote it; only the owner of the project reads it", p.Name).
-			WithHint("refresh the dataset to write it under this session")
+			WithHint("the owner of the project refreshes or deletes it")
 	case access.Context == "" || access.Context != p.WrittenBy.Context:
 		return errs.New(errs.Permission, "the pipeline dataset %q was written under another principal or other policies; this session does not read its rows", p.Name).
-			WithHint("refresh the dataset to write it under this session")
+			WithHint("%s", datasetOwnersHint)
 	}
 	return nil
 }
@@ -391,8 +429,8 @@ func (w *Workspace) DatasetPreview(ctx context.Context, name string, limit int) 
 	case limit > MaxPreviewLimit:
 		limit = MaxPreviewLimit
 	}
-	if err := w.mayReadRows(d.Provenance); err != nil {
-		return nil, err
+	if !d.Readable {
+		return nil, errs.New(errs.Permission, "%s", d.Unreadable).WithHint("%s", datasetOwnersHint)
 	}
 	p := &DatasetPreview{Name: name, Items: []json.RawMessage{}, Limit: limit, Rows: d.Rows, Freshness: d.Freshness}
 	err = w.opts.Datasets.Read(ctx, name, pipedatasets.ReadOptions{Limit: limit}, func(row []byte) error {
@@ -407,10 +445,18 @@ func (w *Workspace) DatasetPreview(ctx context.Context, name string, limit int) 
 	return p, nil
 }
 
-// DeleteDataset removes a pipeline dataset.
+// DeleteDataset removes a pipeline dataset: one this session wrote, or any
+// for the owner of the project.
 func (w *Workspace) DeleteDataset(name string) error {
 	store, err := w.datasets()
 	if err != nil {
+		return err
+	}
+	p, err := store.Get(name)
+	if err != nil {
+		return w.datasetNotFound(err, name)
+	}
+	if err := w.mayWrite(p, "delete"); err != nil {
 		return err
 	}
 	return w.datasetNotFound(store.Delete(name), name)
@@ -422,6 +468,10 @@ func (m *Manager) Refresh(ctx context.Context, w *Workspace, name string, req Ru
 	d, err := w.Dataset(ctx, name)
 	if err != nil {
 		return nil, err
+	}
+	if !d.Readable {
+		return nil, errs.New(errs.Permission, "the pipeline dataset %q was written under another session; this session does not refresh it", name).
+			WithHint("%s", datasetOwnersHint)
 	}
 	if w.PipelineHash(ctx, d.PipelineID) == "" {
 		return nil, errs.New(errs.Ref, "the pipeline %q that wrote the dataset %q is no longer in the project", d.PipelineID, name).

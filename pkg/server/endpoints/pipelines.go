@@ -47,7 +47,7 @@ const (
 
 // Seams for tests.
 var (
-	pipelineRuns             = pipelines.NewManager()
+	pipelineRuns             = newServerRuns()
 	pipelineDatasetsStoreFor = pipedatasets.OpenDefault
 	pipelineRunQuery         = computeRunQueryWithOptions
 	// pipelineDatasetsAvailable reports whether this build keeps pipeline
@@ -64,6 +64,34 @@ var (
 	// registered the routes.
 	pipelineAllowPipes pipeallow.Config
 )
+
+// serverRunTimeout is the longest a pipeline run of a server lasts.
+const serverRunTimeout = time.Hour
+
+func newServerRuns() *pipelines.Manager {
+	m := pipelines.NewManager()
+	m.RunTimeout = serverRunTimeout
+	return m
+}
+
+// StopPipelineRuns cancels the pipeline runs of the server, which starts no
+// other, and waits until their processes have stopped or ctx is done. The
+// server calls it when it shuts down.
+func StopPipelineRuns(ctx context.Context) error {
+	return pipelineRuns.Shutdown(ctx)
+}
+
+// refuseAgentDatasetWrites keeps the pipeline datasets of a project the
+// people's: an agent does not delete one.
+func refuseAgentDatasetWrites(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if isAgentRequest(r) {
+			writeContractError(w, r, contractErrAccessDenied("agents do not delete pipeline datasets"))
+			return
+		}
+		next(w, r)
+	}
+}
 
 // pipelinesRoutes registers the routes of pipes, pipelines, runs and
 // pipeline datasets. A route that changes the project needs --allow-writes;
@@ -86,18 +114,19 @@ func pipelinesRoutes(path string, router router, wrap wrapper, writeOnly bool, c
 		route(router, wrap, http.MethodGet, path+"/pipelines/:id/runs/:run", pipelineRunStatusHandler)
 		route(router, wrap, http.MethodDelete, path+"/pipelines/:id/runs/:run", pipelineRunCancelHandler)
 		route(router, wrap, http.MethodGet, path+"/pipelines/:id/runs/:run/preview", refuseAgentRows(pipelineRunPreviewHandler))
-		route(router, wrap, http.MethodGet, path+"/pipelines/:id/runs/:run/logs", pipelineRunLogsHandler)
+		// Diagnostics can quote the items a node read.
+		route(router, wrap, http.MethodGet, path+"/pipelines/:id/runs/:run/logs", refuseAgentRows(pipelineRunLogsHandler))
 
 		route(router, wrap, http.MethodGet, path+"/pipeline-datasets", pipelineDatasetsListHandler)
 		route(router, wrap, http.MethodGet, path+"/pipeline-datasets/:name", pipelineDatasetGetHandler)
 		route(router, wrap, http.MethodGet, path+"/pipeline-datasets/:name/rows", refuseAgentRows(pipelineDatasetRowsHandler))
 		route(router, wrap, http.MethodPost, path+"/pipeline-datasets/:name/refresh", pipelineDatasetRefreshHandler)
-		route(router, wrap, http.MethodDelete, path+"/pipeline-datasets/:name", pipelineDatasetDeleteHandler)
 	}
 	route(router, wrap, http.MethodPost, path+"/pipes/import", requireWriteCapability(caps, pipesImportHandler))
 	route(router, wrap, http.MethodPut, path+"/pipelines/:id", requireWriteCapability(caps, pipelineSaveHandler))
 	route(router, wrap, http.MethodPut, path+"/pipelines/:id/layout", requireWriteCapability(caps, pipelineLayoutHandler))
 	route(router, wrap, http.MethodDelete, path+"/pipelines/:id", requireWriteCapability(caps, pipelineDeleteHandler))
+	route(router, wrap, http.MethodDelete, path+"/pipeline-datasets/:name", requireWriteCapability(caps, refuseAgentDatasetWrites(pipelineDatasetDeleteHandler)))
 }
 
 // pipelinesWorkspace opens the workspace of the project the request names.
@@ -116,7 +145,9 @@ func pipelinesWorkspace(r *http.Request, environment, securityContextID string) 
 	if !ok {
 		return nil, newNotFound("unknown project")
 	}
-	options := pipelines.Options{Registry: pipelineRegistry, AllowLocalGit: pipelineLocalGit, Queries: serverQueryRunner{project: project, environment: environment,
+	// A validation or a pipe test resolves what the project already has: it
+	// fetches nothing and clones nothing (an import or a run does).
+	options := pipelines.Options{OfflineChecks: true, Registry: pipelineRegistry, AllowLocalGit: pipelineLocalGit, Queries: serverQueryRunner{project: project, environment: environment,
 		securityContextID: securityContextID, agent: isAgentRequest(r)}}
 	// What may run with permissions is the operator's list for this project,
 	// never nil here: a server takes no grants from a request.

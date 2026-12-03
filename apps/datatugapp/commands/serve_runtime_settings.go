@@ -108,6 +108,7 @@ func allowedPipesNotice(config pipeallow.Config, served map[string]string) serve
 		return serveNotice{text: "no pipes are allowed to run with permissions: a pipe that starts a process or reaches the network does not run over HTTP (allow with --" +
 			pipeallow.FlagName + " or server.allowPipes in " + dtconfig.GetConfigFilePath() + ")"}
 	}
-	return serveNotice{warn: true, text: "--" + pipeallow.FlagName + ": these pipes run with exactly the permissions their manifests declare, under the identity of the person who runs the server:\n    " +
+	return serveNotice{warn: true, text: "--" + pipeallow.FlagName + ": these pipes are not sandboxed: a process they start runs as the user who runs this server, with all of that user's authority " +
+		"(files, network, other processes); their manifests only say what they ask for. An entry narrowed to a path trusts whatever is at that path:\n    " +
 		strings.Join(lines, "\n    ")}
 }

@@ -310,12 +310,12 @@ func TestRunStateOfARunThatProducedNoReport(t *testing.T) {
 
 func TestPreviewItemsByKind(t *testing.T) {
 	run := &Run{}
-	items, _ := run.previewItems(stream.Binary, []stream.Item{stream.Raw([]byte{1, 2})})
+	items, _ := run.previewItems(stream.Binary, []keptItem{{item: stream.Raw([]byte{1, 2})}})
 	assert.Empty(t, items)
-	items, _ = run.previewItems(stream.Text, []stream.Item{stream.Raw([]byte("plain text"))})
+	items, _ = run.previewItems(stream.Text, []keptItem{{item: stream.Raw([]byte("plain text"))}})
 	assert.Equal(t, `"plain text"`, string(items[0]))
 	big := stream.String(strings.Repeat("x", MaxPreviewItemBytes))
-	items, _ = run.previewItems(stream.Records, []stream.Item{big})
+	items, _ = run.previewItems(stream.Records, []keptItem{{item: big}})
 	assert.JSONEq(t, fmt.Sprintf(`{"$truncated":true,"bytes":%d}`, big.Len()), string(items[0]))
 
 	columns := inferColumns([]json.RawMessage{json.RawMessage(`{"a":1,"b":null,"c":[1],"d":true}`), json.RawMessage(`{"a":"x","b":{"k":1},"c":[2],"e":null}`),

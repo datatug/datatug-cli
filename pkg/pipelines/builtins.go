@@ -274,6 +274,13 @@ func (w *Workspace) runDataset(ctx context.Context, n *adapter.Node, nio *adapte
 		return datasetError(err, name)
 	}
 	defer writer.Abort()
+	// Judged while this run holds the writer: no other run replaces the
+	// dataset in between.
+	if existing, err := w.opts.Datasets.Get(name); err == nil {
+		if err := w.mayWrite(existing, "replace"); err != nil {
+			return err
+		}
+	}
 	in := nio.In("records")
 	for {
 		batch, err := in.Read(ctx)

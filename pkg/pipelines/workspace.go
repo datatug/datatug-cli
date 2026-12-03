@@ -11,6 +11,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
@@ -85,6 +86,12 @@ type Options struct {
 	// Env resolves `{$env: NAME}` bindings. Nil means none is set.
 	Env func(name string) (string, bool)
 
+	// OfflineChecks makes a validation that is not part of a save, and the
+	// tests of pipes, resolve references only from the cache and the
+	// lockfile: they fetch nothing, clone nothing and read no remote registry
+	// index. A server sets it: those routes need no write capability.
+	OfflineChecks bool
+
 	// AllowLocalGit accepts a registry pipe distributed from a file://
 	// repository of this machine. It is for tests and local fixtures; a host
 	// never sets it from a request.
@@ -105,6 +112,19 @@ type Workspace struct {
 	// drafts maps the folder of a draft under validation to the folder of the
 	// pipeline it stands for.
 	drafts map[string]string
+	// noFetch is set while a check resolves offline (Options.OfflineChecks).
+	noFetch bool
+}
+
+// offlineCheck makes the resolver fetch nothing until the returned function
+// is called, on a host that checks offline.
+func (w *Workspace) offlineCheck() (restore func()) {
+	if !w.opts.OfflineChecks {
+		return func() {}
+	}
+	allow, offline := w.resolver.AllowNetwork, w.resolver.Offline
+	w.resolver.AllowNetwork, w.resolver.Offline, w.noFetch = false, true, true
+	return func() { w.resolver.AllowNetwork, w.resolver.Offline, w.noFetch = allow, offline, false }
 }
 
 // userCacheDir is a seam for tests.
@@ -175,7 +195,7 @@ func (w *Workspace) RegistryLocation() string { return registry.Location(w.opts.
 
 func (w *Workspace) loadIndex(ctx context.Context) (*registry.Index, error) {
 	location := w.RegistryLocation()
-	if w.opts.Offline && strings.Contains(location, "://") && !strings.HasPrefix(location, "file://") {
+	if (w.opts.Offline || w.noFetch) && strings.Contains(location, "://") && !strings.HasPrefix(location, "file://") {
 		return nil, errs.New(errs.Unsupported, "the registry index %s is not read while offline", location).
 			WithHint("point --registry (or $%s) at a local copy of the index", registry.EnvVar)
 	}
@@ -685,6 +705,7 @@ func (w *Workspace) GetPipeline(ctx context.Context, id string) (*Pipeline, erro
 // DeletePipeline removes a pipeline. Its pipeline datasets are kept: they
 // are then reported as stale.
 func (w *Workspace) DeletePipeline(ctx context.Context, id string) error {
+	defer w.lockPipeline(id)()
 	if _, err := w.loadPipeline(ctx, id); err != nil {
 		return err
 	}
@@ -708,6 +729,19 @@ func content(yamlText *string, doc *PipelineDocument) ([]byte, error) {
 	return nil, nil
 }
 
+// pipelineLocks serialises the changes to one pipeline folder within this
+// process, so that a save checks its ifHash and writes with no other change
+// in between.
+var pipelineLocks sync.Map // folder -> *sync.Mutex
+
+// lockPipeline holds the lock of a pipeline folder until the returned
+// function is called.
+func (w *Workspace) lockPipeline(id string) (unlock func()) {
+	mu, _ := pipelineLocks.LoadOrStore(w.pipelineDir(id), &sync.Mutex{})
+	mu.(*sync.Mutex).Lock()
+	return mu.(*sync.Mutex).Unlock
+}
+
 // SavePipeline validates and writes a pipeline. It refuses a file that
 // does not validate, unless the request keeps it as a draft: a draft is
 // stored with a mark in its layout file and does not run.
@@ -722,6 +756,7 @@ func (w *Workspace) SavePipeline(ctx context.Context, id string, req SavePipelin
 	if text == nil {
 		return nil, errs.New(errs.Param, "a pipeline to save needs `yaml` or `document`")
 	}
+	defer w.lockPipeline(id)()
 	stored, loadErr := w.store.LoadPipeline(ctx, id)
 	if loadErr != nil && !errors.Is(loadErr, fs.ErrNotExist) {
 		return nil, loadErr
@@ -847,6 +882,7 @@ func ValidationOf(err error) (*Validation, bool) {
 
 // SaveLayout writes only the layout of a pipeline that exists.
 func (w *Workspace) SaveLayout(ctx context.Context, id string, layout Layout) error {
+	defer w.lockPipeline(id)()
 	doc, err := w.loadPipeline(ctx, id)
 	if err != nil {
 		return err

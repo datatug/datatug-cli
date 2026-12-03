@@ -171,6 +171,9 @@ func (w *Workspace) verifyImports(plan *pipeline.Plan) error {
 // error is nil unless the request itself is unusable.
 func (w *Workspace) Validate(ctx context.Context, id string, req ValidateRequest) *Validation {
 	v := &Validation{Errors: []Problem{}, Warnings: []Problem{}}
+	if !req.forSave {
+		defer w.offlineCheck()()
+	}
 	if req.YAML == nil && req.Document == nil && w.IsDraft(ctx, id) {
 		v.Draft = true
 		v.Warnings = append(v.Warnings, Problem{Code: CodeDraft, Severity: SeverityWarning, File: w.rel(filepath.Join(w.pipelineDir(id), datatug.PipelineFileName)),

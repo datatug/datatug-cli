@@ -77,7 +77,7 @@ require (
 	github.com/microsoft/go-mssqldb v1.11.2
 	github.com/mitchellh/go-homedir v1.1.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/openflange/openflange-go v0.0.0-20261203141743-3a80fa4f36cd
+	github.com/openflange/openflange-go v0.0.1
 	github.com/openvaultdb/openvaultdb-go v0.26.3
 	github.com/pires/go-proxyproto v0.16.0
 	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c

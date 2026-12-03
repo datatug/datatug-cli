@@ -17,7 +17,17 @@ import (
 // DataTug (by hand, or by a merge), so its summary has drifted.
 func driftedProject(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	return driftedProjectAt(t, t.TempDir())
+}
+
+// driftedProjectAt makes a drifted project in dir (made if missing): core
+// binds a project's environment store to its path, so a fixture is made
+// where it is used, not moved there.
+func driftedProjectAt(t *testing.T, dir string) string {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	initCmd := initCommand()
 	initCmd.SetArgs([]string{"drift", dir})
 	if err := initCmd.Execute(); err != nil {
@@ -43,7 +53,7 @@ func driftedProject(t *testing.T) string {
 func TestValidateFixRepairsEnvironmentsSummaryDrift(t *testing.T) {
 	dir := driftedProject(t)
 	err := validateProject(dir)
-	if err == nil || !strings.Contains(err.Error(), "summary lists [], environments folder holds [qa (\"QA\")]") || !strings.Contains(err.Error(), "datatug validate --fix --dir "+dir) {
+	if err == nil || !strings.Contains(err.Error(), "summary lists [], environments folder holds [qa (\"QA\")]") || !strings.Contains(err.Error(), "datatug validate --fix --dir "+shellQuote(dir)) {
 		t.Fatalf("drift not reported with both lists and the repair: %v", err)
 	}
 	projectFile := filepath.Join(dir, "datatug-project.json")
@@ -115,5 +125,101 @@ func TestValidateReportsEnvironmentsSummaryCheckFailure(t *testing.T) {
 	validateEnvironmentsSummary = func(context.Context, string) error { return want }
 	if err := validateProject(dir); !errors.Is(err, want) || !strings.Contains(err.Error(), "failed to check the environments summary") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// repoWithProjects is a repository folder whose root .datatug.yaml lists the
+// given project paths.
+func repoWithProjects(t *testing.T, root string, projects ...string) {
+	t.Helper()
+	body := "projects:\n"
+	for _, p := range projects {
+		body += "  - " + p + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(root, ".datatug.yaml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestValidateFixRefusesProjectsOutsideTheRepoRoot: in repo-root mode,
+// `validate --fix` writes only projects whose real path is inside the
+// folder it was given. A .datatug.yaml entry that leaves it (`../outproj`)
+// or a link that points out of it is refused, and nothing is written.
+func TestValidateFixRefusesProjectsOutsideTheRepoRoot(t *testing.T) {
+	for _, name := range []string{"dot-dot entry", "link out of the root"} {
+		t.Run(name, func(t *testing.T) {
+			parent := t.TempDir()
+			root := filepath.Join(parent, "repo")
+			if err := os.Mkdir(root, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			outside := driftedProjectAt(t, filepath.Join(parent, "outproj"))
+			entry := "../outproj"
+			if name != "dot-dot entry" {
+				entry = "p"
+				if err := os.Symlink(outside, filepath.Join(root, "p")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			repoWithProjects(t, root, entry)
+			projectFile := filepath.Join(outside, "datatug-project.json")
+			before, err := os.ReadFile(projectFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			validate := testCommandArgs()
+			validate.SetArgs([]string{"--fix", "--dir", root})
+			err = validate.Execute()
+			if err == nil || !strings.Contains(err.Error(), "outside the repository folder") {
+				t.Fatalf("expected the project outside the root to be refused, got: %v", err)
+			}
+			if after, _ := os.ReadFile(projectFile); string(after) != string(before) {
+				t.Fatalf("validate --fix wrote a project outside the root:\n%s", after)
+			}
+		})
+	}
+}
+
+// TestValidateFixRepairsProjectsInsideTheRepoRoot: an entry inside the root,
+// written with a redundant `./` and `..`, is repaired.
+func TestValidateFixRepairsProjectsInsideTheRepoRoot(t *testing.T) {
+	root := t.TempDir()
+	driftedProjectAt(t, filepath.Join(root, "proj"))
+	repoWithProjects(t, root, "./other/../proj")
+	validate := testCommandArgs()
+	validate.SetArgs([]string{"--fix", "--dir", root})
+	if err := validate.Execute(); err != nil {
+		t.Fatalf("validate --fix of a project inside the root: %v", err)
+	}
+	if err := validateProject(filepath.Join(root, "proj")); err != nil {
+		t.Fatalf("not repaired: %v", err)
+	}
+	// An entry that does not resolve is reported, not written.
+	repoWithProjects(t, root, "missing")
+	validate = testCommandArgs()
+	validate.SetArgs([]string{"--fix", "--dir", root})
+	if err := validate.Execute(); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("expected a missing project to be reported, got: %v", err)
+	}
+}
+
+// TestValidateDriftErrorHasOneQuotedRepairHint: the drift error names one
+// repair, the command line, with the folder quoted so it can be pasted even
+// when the path has spaces or quotes.
+func TestValidateDriftErrorHasOneQuotedRepairHint(t *testing.T) {
+	parent := driftedProjectAt(t, filepath.Join(t.TempDir(), "my 'proj'"))
+	err := validateProject(parent)
+	if err == nil || !errors.Is(err, datatug.ErrEnvironmentsSummaryDrift) {
+		t.Fatalf("expected drift: %v", err)
+	}
+	if strings.Contains(err.Error(), datatug.EnvironmentsSummaryRepairHint) {
+		t.Fatalf("the error carries core's hint as well: %v", err)
+	}
+	quoted := `'` + strings.ReplaceAll(parent, `'`, `'\''`) + `'`
+	if !strings.Contains(err.Error(), "datatug validate --fix --dir "+quoted) {
+		t.Fatalf("the repair is not one pasteable command: %v", err)
+	}
+	if strings.Count(err.Error(), "datatug validate --fix") != 1 {
+		t.Fatalf("more than one repair hint: %v", err)
 	}
 }

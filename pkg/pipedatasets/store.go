@@ -223,6 +223,18 @@ type Source struct {
 	TextHash string `json:"textHash,omitempty"`
 }
 
+// WrittenBy is the session a dataset was written under. A dataset holds the
+// rows that session was allowed to read, so a host gives its rows back only
+// to the same session (or to the local owner of the project).
+type WrittenBy struct {
+	// Principal is the id of the principal, for people to read; empty when
+	// the session had none.
+	Principal string `json:"principal,omitempty"`
+	// Context identifies the principal together with the exact policies that
+	// decided what it could read. It holds no policy text and no path.
+	Context string `json:"context"`
+}
+
 // Provenance is the sidecar of a dataset: who wrote it, from what, and when.
 type Provenance struct {
 	Version int    `json:"version"`
@@ -245,6 +257,8 @@ type Provenance struct {
 	// as {"value": item}.
 	Wrapped bool     `json:"wrapped,omitempty"`
 	Sources []Source `json:"sources"`
+	// WrittenBy is absent in a sidecar written before sessions were recorded.
+	WrittenBy *WrittenBy `json:"writtenBy,omitempty"`
 }
 
 // ProvenanceVersion is the format marker of a sidecar.

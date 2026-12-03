@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipelinesShowCommand is `datatug pipelines show <id>`.
+// pipelinesShowCommand is `datatug pipeline show <id>`.
 func pipelinesShowCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "show <id>", Short: "Show one pipeline: its nodes, connections and whether it validates",
 		Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {

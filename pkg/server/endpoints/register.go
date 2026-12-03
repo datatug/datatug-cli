@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/datatug/datatug-cli/pkg/agentaccess"
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"github.com/julienschmidt/httprouter"
 	"github.com/sneat-co/sneat-go-core/apicore"
 	"github.com/sneat-co/sneat-go-core/apicore/verify"
@@ -44,6 +45,12 @@ type Capabilities struct {
 	// Access, when set, is the agent's shared-token access (pkg/agentaccess): every route but a
 	// preflight and the exchange of a one-time code requires its session token.
 	Access *agentaccess.Access
+	// AllowPipes is the operator's allow-list of pipes that may run with the
+	// permissions they declare (`datatug serve --allow-pipes`, and
+	// `server.allowPipes` of the operator's settings file). The zero value
+	// allows none: a pipe that starts a process or reaches the network does
+	// not run over HTTP. A request never adds to it.
+	AllowPipes pipeallow.Config
 }
 
 // RegisterDatatugHandlers registers datatug HTTP handlers with every write

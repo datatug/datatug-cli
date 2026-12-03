@@ -113,11 +113,11 @@ and exact integers only (a float is never compared for equality, and the structu
 | POST | /pipes/import | Imports a registry pipe into `pipes/` with a lockfile pin. Needs `--allow-writes` |
 | GET | /pipelines | The pipelines of the project |
 | GET | /pipelines/:id | One pipeline: YAML, document model, layout, hash and validation |
-| PUT | /pipelines/:id | Saves a pipeline (`yaml` or `document`), optionally with layout; 409 on a stale `ifHash`. Needs `--allow-writes` |
+| PUT | /pipelines/:id | Saves a pipeline (`yaml` or `document`), optionally with layout; refused with the findings when it does not validate, unless `draft: true` keeps it as a draft; 409 on a stale `ifHash`. Needs `--allow-writes` |
 | PUT | /pipelines/:id/layout | Saves the layout only. Needs `--allow-writes` |
 | DELETE | /pipelines/:id | Needs `--allow-writes` |
 | POST | /pipelines/:id/validate | Validates the stored pipeline or a draft; always 200 with the findings |
-| POST | /pipelines/:id/runs | Starts a run: 202 with its status. Takes no grants from a request |
+| POST | /pipelines/:id/runs | Starts a run: 202 with its status. Takes no grants from a request: a pipe that needs a permission runs only when the operator allowed it (`serve --allow-pipes`). A draft does not run |
 | GET | /pipelines/:id/runs | The runs the server keeps of this pipeline |
 | GET | /pipelines/:id/runs/:run | Status; `since` and `wait` long-poll, `If-None-Match` answers 304 |
 | DELETE | /pipelines/:id/runs/:run | Cancels the run |
@@ -125,7 +125,7 @@ and exact integers only (a float is never compared for equality, and the structu
 | GET | /pipelines/:id/runs/:run/logs | Log entries after `since` |
 | GET | /pipeline-datasets | The pipeline datasets of the project, with provenance and freshness |
 | GET | /pipeline-datasets/:name | One dataset |
-| GET | /pipeline-datasets/:name/rows | Rows of a dataset. Refused to an agent |
+| GET | /pipeline-datasets/:name/rows | Rows of a dataset, under the session that wrote it only. Refused to an agent |
 | POST | /pipeline-datasets/:name/refresh | Runs the pipeline that wrote the dataset: 202 with the run |
 | DELETE | /pipeline-datasets/:name | Removes the dataset from the host (not a project write) |
 |  **Entities** |

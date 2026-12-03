@@ -8,9 +8,11 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
 	"github.com/datatug/datatug-core/pkg/datatug"
 	"github.com/datatug/datatug-core/pkg/storage"
@@ -31,6 +33,22 @@ type Project struct {
 	// Store is the project's store. It must keep pipelines
 	// (datatug.PipelinesStore), as the file store does.
 	Store any
+}
+
+// Access is the session of a host, as far as pipeline datasets go. A dataset
+// records the Access it was written under; its rows are read back only under
+// the same Context, or by the Operator.
+type Access struct {
+	// Principal is the id of the session's principal, for people to read.
+	Principal string
+	// Context identifies the principal and the exact policies of the session
+	// (accesspolicies.Fingerprint). Empty means the host has no session: it
+	// then reads no rows unless it is the Operator.
+	Context string
+	// Operator is true for the local owner of the project: the person who
+	// runs the host on their own machine with authority over the project
+	// files. The operator reads every dataset of the project.
+	Operator bool
 }
 
 // Options are what the host decides for a workspace.
@@ -54,14 +72,23 @@ type Options struct {
 	// CacheDir holds fetched packages. Empty means a folder of the person's
 	// cache directory, outside the repository.
 	CacheDir string
+	// AllowPipes, when not nil, is the operator's allow-list: the host takes
+	// no grants from the caller of a run, and a pipe that needs a permission
+	// runs only when the list allows it, with exactly the permissions its
+	// manifest declares. Nil means the caller grants (the command line).
+	AllowPipes *pipeallow.List
+	// Access is the session the host reads and writes pipeline datasets under.
+	Access Access
 	// Secrets resolves `{$secret: REF}`. Nil means no secret is available: a
 	// pipeline never reads the environment of the host for one.
 	Secrets func(ref string) (string, bool)
 	// Env resolves `{$env: NAME}` bindings. Nil means none is set.
 	Env func(name string) (string, bool)
 
-	// allowInsecureGit lets tests import from a file:// repository.
-	allowInsecureGit bool
+	// AllowLocalGit accepts a registry pipe distributed from a file://
+	// repository of this machine. It is for tests and local fixtures; a host
+	// never sets it from a request.
+	AllowLocalGit bool
 }
 
 // Workspace is one project's OpenFlange engine and its pipelines. It reads
@@ -82,6 +109,10 @@ type Workspace struct {
 
 // userCacheDir is a seam for tests.
 var userCacheDir = os.UserCacheDir
+
+// datasetsAvailable reports whether this build can keep pipeline datasets.
+// It is a seam for tests.
+var datasetsAvailable = pipedatasets.Available
 
 // ErrNoPipelinesStore is returned for a project whose store keeps no pipelines.
 var ErrNoPipelinesStore = errors.New("this project's store does not keep OpenFlange pipelines")
@@ -105,7 +136,7 @@ func Open(project Project, o Options) (*Workspace, error) {
 	}
 	project.Dir = dir
 	w := &Workspace{Project: project, Engine: openflange.New(), store: store, opts: o, drafts: map[string]string{}}
-	if o.Datasets != nil && !pipedatasets.Available() {
+	if o.Datasets != nil && !datasetsAvailable() {
 		w.opts.Datasets, w.opts.DatasetsUnavailable = nil, pipedatasets.ErrRequiresCGO.Error()
 	}
 	if err := registerBuiltins(w); err != nil {
@@ -113,7 +144,10 @@ func Open(project Project, o Options) (*Workspace, error) {
 	}
 	lock, err := resolve.LoadLock(w.LockPath())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
+		// The finding names the file inside the project, never the folder of the host.
+		lockErr := *errs.As(err, errs.Lock)
+		lockErr.File = resolve.LockFileName
+		return nil, &lockErr
 	}
 	w.lock = lock
 	cacheDir := o.CacheDir
@@ -126,7 +160,7 @@ func Open(project Project, o Options) (*Workspace, error) {
 	}
 	w.resolver = &resolve.Resolver{
 		Registry: w.Engine.Registry, Root: dir, CacheDir: cacheDir, AllowNetwork: !o.Offline,
-		Lock: lock, AllowInsecureGit: o.allowInsecureGit,
+		Lock: lock, AllowInsecureGit: o.AllowLocalGit,
 		Index: func(ctx context.Context) (*registry.Index, error) { return w.loadIndex(ctx) },
 	}
 	w.Engine.Resolver = projectResolver{w: w}
@@ -309,7 +343,97 @@ func (w *Workspace) contract(m *manifest.Manifest, ref, source string, withBody 
 	}
 	c.Location, c.Unsupported = w.support(m)
 	c.Supported = c.Unsupported == ""
+	c.Runtime = pipeallow.RuntimeOf(m.Implementation.Type, m.Implementation.Language)
+	if b := m.Batch; b != nil {
+		c.Batch = &BatchContract{MaxItems: b.MaxItems, MaxWaitMs: b.MaxWaitMs, Delivery: b.Delivery}
+	}
+	c.NotRunnable = c.Unsupported
+	if c.Supported && w.opts.AllowPipes != nil {
+		c.NotRunnable, c.AllowWith = w.notAllowed(m)
+	}
+	c.Runnable = c.NotRunnable == ""
 	return c
+}
+
+// placeOfPipe is the folder and the script file of a pipe relative to the
+// project root, or empty strings for a pipe that lies outside the project.
+func (w *Workspace) placeOfPipe(m *manifest.Manifest) (dir, script string) {
+	r, err := filepath.Rel(w.Project.Dir, m.Dir)
+	if m.Dir == "" || err != nil || r == ".." || strings.HasPrefix(r, ".."+string(filepath.Separator)) {
+		return "", ""
+	}
+	dir = filepath.ToSlash(r)
+	if m.Implementation.Type == manifest.ImplScript && m.Implementation.Path != "" {
+		script = path.Join(dir, filepath.ToSlash(m.Implementation.Path))
+	}
+	return dir, script
+}
+
+// notAllowed says why the operator's allow-list keeps a pipe from running,
+// and the flag that would allow it; both are empty for a pipe that needs no
+// permission or is on the list. A composite is judged by the pipes inside
+// it, when a pipeline that uses it is compiled.
+func (w *Workspace) notAllowed(m *manifest.Manifest) (reason, flag string) {
+	need := pipeline.RequiredPermissions(m)
+	if need.IsZero() || m.Implementation.Type == manifest.ImplPipeline {
+		return "", ""
+	}
+	runtime := pipeallow.RuntimeOf(m.Implementation.Type, m.Implementation.Language)
+	dir, script := w.placeOfPipe(m)
+	if w.opts.AllowPipes.Allows(runtime, dir, script) {
+		return "", ""
+	}
+	needs := strings.Join(manifest.Permissions{}.Missing(need, m.Dir), ", ")
+	if !slices.Contains(pipeallow.Runtimes(), runtime) {
+		// A pipe that runs inside the host but declares a permission (a
+		// Starlark script that asks for the network, say) is not one an
+		// entry can name: it runs where the person who runs the pipeline
+		// grants it, on the command line.
+		return fmt.Sprintf("it runs as %s and declares %s; a pipe of this runtime runs with permissions only where the person who runs the pipeline grants them (`datatug pipeline run --grant`)", runtime, needs), ""
+	}
+	flag = "--" + pipeallow.FlagName + "=" + pipeallow.Suggest(runtime, dir)
+	return fmt.Sprintf("it runs as %s and needs %s; the operator of this host has not allowed it", runtime, needs), flag
+}
+
+// allowedGrants is what a run of target is granted on a host with an
+// allow-list: the declared permissions of the pipes the list allows, and
+// nothing a caller asked for. A node whose pipe needs a permission and is
+// not on the list is an error, found before anything starts.
+func (w *Workspace) allowedGrants(ctx context.Context, target string, o openflange.CompileOptions) (manifest.Permissions, error) {
+	o.Trusted, o.ValidateOnly, o.Grants = true, true, manifest.Permissions{}
+	plan, err := w.Engine.Compile(ctx, target, o)
+	if err != nil {
+		// Not a valid pipeline: the compile that follows reports why.
+		return manifest.Permissions{}, nil
+	}
+	return w.grantsOfPlan(plan)
+}
+
+// grantsOfPlan judges every node of a plan, nested ones too, against the
+// operator's allow-list.
+func (w *Workspace) grantsOfPlan(plan *pipeline.Plan) (manifest.Permissions, error) {
+	var grants manifest.Permissions
+	var refused errs.List
+	plan.Walk(func(nodePath string, n *pipeline.Node) {
+		if n.Manifest == nil {
+			return
+		}
+		reason, flag := w.notAllowed(n.Manifest)
+		if reason != "" {
+			problem := errs.New(errs.Permission, "node %q: the pipe %s does not run on this host: %s", nodePath, n.Pipe, w.scrub(reason)).
+				WithNode(strings.Split(nodePath, "/")[0])
+			if flag != "" {
+				problem = problem.WithHint("the operator allows it by starting the server with `%s`, or with `server.allowPipes` in the settings file; a request cannot", flag)
+			}
+			refused = append(refused, problem)
+			return
+		}
+		grants = grants.Union(pipeline.RequiredPermissions(n.Manifest).Rebase(n.Manifest.Dir))
+	})
+	if len(refused) > 0 {
+		return grants, refused
+	}
+	return grants, nil
 }
 
 // support says where a pipe runs and, when this host cannot run it, why.
@@ -352,6 +476,12 @@ func (w *Workspace) support(m *manifest.Manifest) (location, unsupported string)
 func (w *Workspace) Library(ctx context.Context) (*Library, error) {
 	lib := &Library{Std: []PipeContract{}, Builtin: []PipeContract{}, Project: []PipeContract{}, Adapters: []AdapterCapability{},
 		Features: map[string]bool{}, References: map[string]bool{}, Registry: w.RegistryLocation()}
+	if list := w.opts.AllowPipes; list != nil {
+		lib.AllowPipesEnforced = true
+		for _, entry := range list.Entries {
+			lib.AllowPipes = append(lib.AllowPipes, AllowedPipes{Entry: entry.String(), Source: entry.Source, Scope: entry.Scope})
+		}
+	}
 	for _, prefix := range []string{"std:", "builtin:"} {
 		for _, name := range w.Engine.Registry.BuiltinNames(prefix) {
 			builtin, _ := w.Engine.Registry.Builtin(name)
@@ -445,7 +575,7 @@ func (w *Workspace) imported(id string, m *manifest.Manifest) *ImportedPipe {
 			continue
 		}
 		pin := &ImportedPipe{Reference: reference, Resolved: dep.Resolved, Version: dep.Version, Revision: dep.Revision, Integrity: dep.Integrity}
-		if integrity, err := resolve.Integrity(m); err != nil || integrity != dep.Integrity {
+		if integrity, err := pipeIntegrity(m); err != nil || integrity != dep.Integrity {
 			pin.Modified = true
 		}
 		return pin
@@ -468,6 +598,9 @@ func (w *Workspace) ListPipelines(ctx context.Context) ([]PipelineSummary, error
 		summary := PipelineSummary{ID: brief.ID, HasManifest: brief.HasManifest, HasLayout: brief.HasLayout, Nodes: -1}
 		if doc, err := w.store.LoadPipeline(ctx, brief.ID); err == nil {
 			summary.Hash = pipelineHash(doc.Pipeline, doc.Manifest)
+			if doc.Layout != nil {
+				_, summary.Draft = clientLayout(doc.Layout)
+			}
 			if f, _ := pipeline.Parse(doc.Pipeline, datatug.PipelineFileName); f != nil {
 				summary.Nodes = len(f.Nodes)
 			}
@@ -534,7 +667,7 @@ func (w *Workspace) GetPipeline(ctx context.Context, id string) (*Pipeline, erro
 		p.Document = documentOf(f, doc.Pipeline)
 	}
 	if doc.Layout != nil {
-		p.Layout = parseLayout(doc.Layout)
+		p.Layout, p.Draft = clientLayout(doc.Layout)
 	}
 	p.Validation = w.Validate(ctx, id, ValidateRequest{})
 	return p, nil
@@ -567,7 +700,8 @@ func content(yamlText *string, doc *PipelineDocument) ([]byte, error) {
 }
 
 // SavePipeline validates and writes a pipeline. It refuses a file that
-// cannot be read back; with Strict it refuses any validation error.
+// does not validate, unless the request keeps it as a draft: a draft is
+// stored with a mark in its layout file and does not run.
 func (w *Workspace) SavePipeline(ctx context.Context, id string, req SavePipelineRequest) (*Pipeline, error) {
 	if err := datatug.ValidatePipelineID("pipeline", id); err != nil {
 		return nil, errs.New(errs.Param, "%s", err.Error())
@@ -600,23 +734,37 @@ func (w *Workspace) SavePipeline(ctx context.Context, id string, req SavePipelin
 	if req.Manifest != nil {
 		doc.Manifest = []byte(*req.Manifest)
 	}
-	if req.Layout != nil {
+	layout := &Layout{}
+	switch {
+	case req.Layout != nil:
 		if err := req.Layout.Validate(); err != nil {
 			return nil, err
 		}
-		req.Layout.prune(documentOf(parsed, text))
-		doc.Layout = req.Layout.YAML()
+		layout = req.Layout
+	case stored != nil && stored.Layout != nil:
+		layout = parseLayout(stored.Layout)
 	}
-	if req.Strict {
-		manifestText := req.Manifest
-		if manifestText == nil && stored != nil && stored.Manifest != nil {
-			existing := string(stored.Manifest)
-			manifestText = &existing
+	layout.prune(documentOf(parsed, text))
+	manifestText := req.Manifest
+	if manifestText == nil && stored != nil && stored.Manifest != nil {
+		existing := string(stored.Manifest)
+		manifestText = &existing
+	}
+	yamlText := string(text)
+	validation := w.Validate(ctx, id, ValidateRequest{YAML: &yamlText, Manifest: manifestText, forSave: true})
+	if !validation.OK && !req.Draft {
+		return nil, validationError{validation}
+	}
+	// The mark is the host's: a client neither sets nor clears it directly.
+	delete(layout.Extensions, layoutDraftKey)
+	if !validation.OK {
+		if layout.Extensions == nil {
+			layout.Extensions = map[string]any{}
 		}
-		yamlText := string(text)
-		if validation := w.Validate(ctx, id, ValidateRequest{YAML: &yamlText, Manifest: manifestText}); !validation.OK {
-			return nil, validationError{validation}
-		}
+		layout.Extensions[layoutDraftKey] = true
+	}
+	if req.Layout != nil || (stored != nil && stored.Layout != nil) || !validation.OK {
+		doc.Layout = layout.YAML()
 	}
 	if err := doc.Validate(); err != nil {
 		return nil, errs.New(errs.Manifest, "%s", err.Error())
@@ -625,6 +773,51 @@ func (w *Workspace) SavePipeline(ctx context.Context, id string, req SavePipelin
 		return nil, err
 	}
 	return w.GetPipeline(ctx, id)
+}
+
+// layoutDraftKey marks a pipeline stored as a draft, in its layout file: the
+// pipeline file stays the canonical OpenFlange document.
+const layoutDraftKey = "x-datatug-draft"
+
+// clientLayout is a stored layout as a client sees it, and whether it marks
+// the pipeline as a draft.
+func clientLayout(data []byte) (*Layout, bool) {
+	layout := parseLayout(data)
+	draft, _ := layout.Extensions[layoutDraftKey].(bool)
+	delete(layout.Extensions, layoutDraftKey)
+	if len(layout.Extensions) == 0 {
+		layout.Extensions = nil
+	}
+	return layout, draft
+}
+
+// IsDraft reports whether the stored pipeline id is marked as a draft.
+func (w *Workspace) IsDraft(ctx context.Context, id string) bool {
+	doc, err := w.store.LoadPipeline(ctx, id)
+	if err != nil || doc.Layout == nil {
+		return false
+	}
+	_, draft := clientLayout(doc.Layout)
+	return draft
+}
+
+// Drafts lists the ids of the pipelines of the project in dir that are
+// stored as drafts, sorted. It reads the layout files only, so that a
+// validation of the whole project can flag them.
+func Drafts(dir string) []string {
+	files, _ := filepath.Glob(filepath.Join(dir, "pipelines", "*", "pipeline.layout.yaml"))
+	var ids []string
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		if _, draft := clientLayout(data); draft {
+			ids = append(ids, filepath.Base(filepath.Dir(file)))
+		}
+	}
+	sort.Strings(ids)
+	return ids
 }
 
 // validationError carries the validation that refused a strict save.
@@ -654,6 +847,16 @@ func (w *Workspace) SaveLayout(ctx context.Context, id string, layout Layout) er
 	}
 	if f, _ := pipeline.Parse(doc.Pipeline, datatug.PipelineFileName); f != nil {
 		layout.prune(documentOf(f, doc.Pipeline))
+	}
+	// A layout never makes or unmakes a draft.
+	delete(layout.Extensions, layoutDraftKey)
+	if doc.Layout != nil {
+		if _, draft := clientLayout(doc.Layout); draft {
+			if layout.Extensions == nil {
+				layout.Extensions = map[string]any{}
+			}
+			layout.Extensions[layoutDraftKey] = true
+		}
 	}
 	return w.store.SavePipelineLayout(ctx, id, layout.YAML())
 }

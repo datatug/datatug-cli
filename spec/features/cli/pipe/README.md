@@ -5,24 +5,24 @@ status: Draft
 
 # Feature: Pipes
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipes?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipes?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipes?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipes?op=request-change) |
+> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipe?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipe?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipe?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/pipe?op=request-change) |
 
 **Status:** Draft
 **Source Ideas:** —
 
 ## Summary
 
-`datatug pipes` (alias `pipe`) works with the [OpenFlange](https://openflange.org) pipes a project can put into a pipeline: the standard library (`std:*`), the DataTug builtins (`builtin:datatug/query`, `builtin:datatug/dataset`, `builtin:datatug/dataset-source`) and the pipes of the project's `pipes/` folder. It lists them with their contracts, validates and tests project pipes, searches a registry and imports a registry pipe into the project with a lockfile pin.
+`datatug pipe` (the plural `datatug pipes` is a hidden alias) works with the [OpenFlange](https://openflange.org) pipes a project can put into a pipeline: the standard library (`std:*`), the DataTug builtins (`builtin:datatug/query`, `builtin:datatug/dataset`, `builtin:datatug/dataset-source`) and the pipes of the project's `pipes/` folder. It lists them with their contracts, validates and tests project pipes, searches a registry and imports a registry pipe into the project with a lockfile pin.
 
 ## Synopsis
 
 ```
-datatug pipes list     [--source std|builtin|project] [--json] [--project <id>]
-datatug pipes show     <ref> [--json]
-datatug pipes validate [id...] [--json]
-datatug pipes test     [id] [--json]
-datatug pipes search   [text] [--language <l>] [--runtime <r>] [--license <l>] [--deprecated] [--limit <n>] [--registry <index>] [--offline] [--json]
-datatug pipes import   <publisher>/<name>[@<range>] [--as <id>] [--replace] [--registry <index>] [--offline] [--json]
+datatug pipe list     [--source std|builtin|project] [--json] [--project <id>]
+datatug pipe show     <ref> [--json]
+datatug pipe validate [id...] [--json]
+datatug pipe test     [id] [--json]
+datatug pipe search   [text] [--language <l>] [--runtime <r>] [--license <l>] [--deprecated] [--limit <n>] [--registry <index>] [--offline] [--json]
+datatug pipe import   <publisher>/<name>[@<range>] [--as <id>] [--replace] [--registry <index>] [--offline] [--json]
 ```
 
 ## Behavior
@@ -51,13 +51,12 @@ Every subcommand MUST accept `--json` and then print one JSON document on stdout
 
 ### AC: pipes-commands
 
-**Requirements:** pipes#req:library, pipes#req:validate-and-test, pipes#req:registry, pipes#req:json
+**Requirements:** pipe#req:library, pipe#req:validate-and-test, pipe#req:registry, pipe#req:json
 
 `apps/datatugapp/commands/cmd_pipelines_test.go` (`TestPipesCommands`, `TestPipesSearchAndImport`) lists, shows, validates and tests the pipes of a hermetic project, including a failing test file, a broken implementation and a broken manifest, and searches a local index. `pkg/pipelines/library_test.go` imports from a local Git registry and detects a modified import.
 
 ## Open Questions
 
-- The repository convention asks for singular command groups; the plural name is the primary one here and the singular an alias. Which is primary?
 - Approval of this Feature is pending: it was written with the implementation.
 
 ---

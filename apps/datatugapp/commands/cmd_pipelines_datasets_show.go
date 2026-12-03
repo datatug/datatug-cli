@@ -9,7 +9,7 @@ import (
 
 const pipelinesRowsFlag = "rows"
 
-// pipelinesDatasetsShowCommand is `datatug pipelines datasets show <name>`.
+// pipelinesDatasetsShowCommand is `datatug pipeline dataset show <name>`.
 func pipelinesDatasetsShowCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "show <name>", Short: "Show one pipeline dataset: columns, provenance, freshness; --rows prints rows",
 		Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
@@ -62,6 +62,7 @@ func pipelinesDatasetsShowCommand() *cobra.Command {
 			return nil
 		}}
 	addPipelinesFlags(cmd)
+	addPipelinesSessionFlags(cmd)
 	cmd.Flags().Int(pipelinesRowsFlag, 0, "Print the first N rows as NDJSON on stdout (at most 1000)")
 	return cmd
 }

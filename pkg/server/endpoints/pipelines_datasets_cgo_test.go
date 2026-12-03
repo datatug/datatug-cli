@@ -81,6 +81,10 @@ func TestPipelinesAPI_DatasetsJoinTwoSourcesInDuckDB(t *testing.T) {
 	assert.Equal(t, "customers/all-customers", customers.Sources[0].QueryID)
 	assert.Equal(t, "chinook", customers.Sources[0].Connection)
 	assert.False(t, customers.Freshness.Stale)
+	assert.True(t, customers.Readable)
+	require.NotNil(t, customers.WrittenBy)
+	assert.Equal(t, "alice", customers.WrittenBy.Principal)
+	assert.NotEmpty(t, customers.WrittenBy.Context)
 	rankedSet := into[pipelines.Dataset](t, api.call(http.MethodGet, "/pipeline-datasets/ranked-orders", nil), http.StatusOK)
 	assert.Equal(t, "rank", rankedSet.PipelineID)
 	assert.Equal(t, "ranked_orders", rankedSet.Table)
@@ -116,6 +120,23 @@ func TestPipelinesAPI_DatasetsJoinTwoSourcesInDuckDB(t *testing.T) {
 
 	into[pipelineChangeResponse](t, api.call(http.MethodDelete, "/pipeline-datasets/web-orders", nil), http.StatusOK)
 	refused(t, api.call(http.MethodDelete, "/pipeline-datasets/web-orders", nil), http.StatusNotFound, "NOT_FOUND")
+
+	// Another principal under other rules: the dataset is listed with its
+	// writer, and its rows stay with the session that was allowed to read them.
+	api.scope = configureSemanticSession(t, api.dir, api.project, "bob", []string{"support"})
+	denied := refused(t, api.call(http.MethodGet, "/pipeline-datasets/customers/rows", nil), http.StatusForbidden, "ACCESS_DENIED")
+	assert.Contains(t, denied.Error.Message, "written under another principal or other policies")
+	foreign := into[pipelines.Dataset](t, api.call(http.MethodGet, "/pipeline-datasets/customers", nil), http.StatusOK)
+	assert.False(t, foreign.Readable)
+	assert.NotEmpty(t, foreign.Unreadable)
+	require.NotNil(t, foreign.WrittenBy)
+	assert.Equal(t, "alice", foreign.WrittenBy.Principal)
+	status = api.run("rank", nil)
+	require.Equal(t, pipelines.StateFailed, status.State)
+	assert.Equal(t, "E_PERMISSION", status.Error.Code)
+	assert.Equal(t, "ranked", status.Error.Node)
+	api.scope = configureSemanticSession(t, api.dir, api.project, "alice", []string{"admin"})
+	assert.Equal(t, http.StatusOK, api.call(http.MethodGet, "/pipeline-datasets/customers/rows", nil).Code, "the same principal and policies, in a new session")
 
 	// A store that cannot be opened: listed as unavailable, with no path.
 	restore(t, &pipelineDatasetsStoreFor, func(string, string) (*pipedatasets.Store, error) {

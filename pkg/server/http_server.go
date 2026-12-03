@@ -211,6 +211,7 @@ func (s *HttpServer) ServeHTTP(pathsByID map[string]string, host string, port in
 		ServedHost:           agentHost,
 		ServedPort:           agentPort,
 		Access:               caps.Access,
+		AllowPipes:           caps.AllowPipes,
 	}
 	guard := endpointCaps.RequestGuard()
 	router := httprouter.New()

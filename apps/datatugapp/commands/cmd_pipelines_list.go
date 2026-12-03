@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipelinesListCommand is `datatug pipelines list`.
+// pipelinesListCommand is `datatug pipeline list`.
 func pipelinesListCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "list", Short: "List the project's pipelines", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		workspace, err := openPipelinesWorkspace(cmd)
@@ -30,6 +30,9 @@ func pipelinesListCommand() *cobra.Command {
 			nodes := fmt.Sprint(pipeline.Nodes)
 			if pipeline.Nodes < 0 {
 				nodes = "invalid"
+			}
+			if pipeline.Draft {
+				nodes += " (draft)"
 			}
 			_, _ = fmt.Fprintf(table, "%s\t%s\t%s\n", pipeline.ID, nodes, pipeline.Title)
 		}

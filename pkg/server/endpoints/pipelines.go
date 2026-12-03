@@ -18,6 +18,7 @@ import (
 
 	"github.com/datatug/datatug-cli/pkg/api"
 	"github.com/datatug/datatug-cli/pkg/dbcopy"
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
 	"github.com/datatug/datatug-cli/pkg/pipelines"
 	"github.com/datatug/datatug-cli/pkg/secureread"
@@ -49,16 +50,26 @@ var (
 	pipelineRuns             = pipelines.NewManager()
 	pipelineDatasetsStoreFor = pipedatasets.OpenDefault
 	pipelineRunQuery         = computeRunQueryWithOptions
-	pipelineRunWait          = maxRunWait
+	// pipelineDatasetsAvailable reports whether this build keeps pipeline
+	// datasets (cgo builds).
+	pipelineDatasetsAvailable = pipedatasets.Available
+	pipelineRunWait           = maxRunWait
 	// pipelineRegistry is the registry index searched and imported from;
 	// empty is the registry of the environment or the public one.
 	pipelineRegistry = ""
+	// pipelineLocalGit accepts a registry pipe from a file:// repository: the
+	// fixture registry of the tests.
+	pipelineLocalGit = false
+	// pipelineAllowPipes is the operator's allow-list of the server that
+	// registered the routes.
+	pipelineAllowPipes pipeallow.Config
 )
 
 // pipelinesRoutes registers the routes of pipes, pipelines, runs and
 // pipeline datasets. A route that changes the project needs --allow-writes;
 // a route that returns rows of data is refused to an agent.
 func pipelinesRoutes(path string, router router, wrap wrapper, writeOnly bool, caps Capabilities) {
+	pipelineAllowPipes = caps.AllowPipes
 	if !writeOnly {
 		route(router, wrap, http.MethodGet, path+"/pipes", pipesLibraryHandler)
 		route(router, wrap, http.MethodGet, path+"/pipes/contract", pipeContractHandler)
@@ -104,9 +115,16 @@ func pipelinesWorkspace(r *http.Request, environment, securityContextID string) 
 	if !ok {
 		return nil, newNotFound("unknown project")
 	}
-	options := pipelines.Options{Registry: pipelineRegistry, Queries: serverQueryRunner{project: project, environment: environment,
+	options := pipelines.Options{Registry: pipelineRegistry, AllowLocalGit: pipelineLocalGit, Queries: serverQueryRunner{project: project, environment: environment,
 		securityContextID: securityContextID, agent: isAgentRequest(r)}}
-	if !pipedatasets.Available() {
+	// What may run with permissions is the operator's list for this project,
+	// never nil here: a server takes no grants from a request.
+	options.AllowPipes = pipelineAllowPipes.For(project, dir)
+	// Pipeline datasets are read back under the session that wrote them; the
+	// local owner of the project reads all of them, an agent never as owner.
+	options.Access = pipelines.Access{Principal: api.SecurePrincipalID(), Context: api.SecurePolicyFingerprint(),
+		Operator: api.SecureLocalProjectOwner() && !isAgentRequest(r)}
+	if !pipelineDatasetsAvailable() {
 		options.DatasetsUnavailable = pipedatasets.ErrRequiresCGO.Error()
 	} else if datasets, storeErr := pipelineDatasetsStoreFor(project, dir); storeErr != nil {
 		// The cause can name a folder of the host: it goes to the log only.
@@ -607,6 +625,9 @@ func pipelineValidateHandler(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		workspace, err = pipelinesWorkspace(r, "", "")
 	}
+	if err == nil && len(request.Grants) > 0 {
+		err = errNoGrants()
+	}
 	if err == nil {
 		request.Parameters = plainParameters(request.Parameters)
 		validation = workspace.Validate(r.Context(), pathParam(r, "id"), request)
@@ -636,13 +657,18 @@ func runScope(w http.ResponseWriter, r *http.Request) (pipelineRunRequest, *pipe
 		return request, nil, err
 	}
 	if len(request.Grants) > 0 {
-		// A grant lets a pipe start a process, reach the network or read files of
-		// the host. The person who runs the host gives it, never a request.
-		return request, nil, contractErrAccessDenied("this server takes no grants from a request; run a pipeline that needs one with `datatug pipelines run --grant`")
+		return request, nil, errNoGrants()
 	}
 	request.Parameters = plainParameters(request.Parameters)
 	workspace, err := pipelinesWorkspace(r, request.Environment, request.SecurityContextID)
 	return request, workspace, err
+}
+
+// errNoGrants refuses a request that carries grants. A grant lets a pipe
+// start a process, reach the network or read files of the host: the person
+// who operates the host decides that, never a request.
+func errNoGrants() error {
+	return contractErrAccessDenied("this server takes no grants from a request; its operator allows pipes with `datatug serve --" + pipeallow.FlagName + "` or `server.allowPipes` of the settings file")
 }
 
 // runContext outlives the request that starts a run and keeps its values.
@@ -734,12 +760,21 @@ func pipelineRunCancelHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	run.Cancel()
-	select {
-	case <-run.Done():
-	case <-time.After(2 * time.Second):
-	case <-r.Context().Done():
-	}
+	awaitRunEnd(r.Context(), run.Done(), runCancelWait)
 	writeRunStatus(w, r, http.StatusOK, run.Status())
+}
+
+// runCancelWait bounds how long a cancel waits for its run to end before it
+// answers with the status the run has then.
+var runCancelWait = 2 * time.Second
+
+// awaitRunEnd waits until done is closed, limit has passed, or ctx ends.
+func awaitRunEnd(ctx context.Context, done <-chan struct{}, limit time.Duration) {
+	select {
+	case <-done:
+	case <-time.After(limit):
+	case <-ctx.Done():
+	}
 }
 
 func pipelineRunPreviewHandler(w http.ResponseWriter, r *http.Request) {

@@ -36,13 +36,18 @@ type compiled struct {
 	hash string
 }
 
-// osMkdirTemp is a seam for tests.
-var osMkdirTemp = os.MkdirTemp
+// Seams for tests.
+var (
+	osMkdirTemp = os.MkdirTemp
+	osReadFile  = os.ReadFile
+	// pipeIntegrity is the integrity of the files of a pipe.
+	pipeIntegrity = resolve.Integrity
+)
 
 // compile compiles the stored pipeline id, or the draft given in its place.
 // A draft is written to a private temporary folder outside the project and
 // resolved as if it were stored, so nothing of the project changes.
-func (w *Workspace) compile(ctx context.Context, id string, draftYAML, draftManifest *string, params map[string]any, coerce bool, grantList []string, validateOnly bool) (*compiled, error) {
+func (w *Workspace) compile(ctx context.Context, id string, draftYAML, draftManifest *string, params map[string]any, coerce bool, grantList []string, validateOnly, trusted bool) (*compiled, error) {
 	if err := datatug.ValidatePipelineID("pipeline", id); err != nil {
 		return nil, errs.New(errs.Ref, "%s", err.Error())
 	}
@@ -92,8 +97,20 @@ func (w *Workspace) compile(ctx context.Context, id string, draftYAML, draftMani
 	if secrets == nil {
 		secrets = deny
 	}
-	plan, err := w.Engine.Compile(ctx, target, openflange.CompileOptions{Params: params, CoerceParams: coerce, Grants: grants,
-		ValidateOnly: validateOnly, Env: env, Secrets: secrets})
+	options := openflange.CompileOptions{Params: params, CoerceParams: coerce, Grants: grants, ValidateOnly: validateOnly, Env: env, Secrets: secrets}
+	var err2 error
+	// On a host with an allow-list a run or a validation is granted what the
+	// list allows and never what its caller asks for.
+	// A save asks only whether the pipeline is well-formed: what may run is
+	// decided when it runs.
+	options.Trusted = trusted
+	if w.opts.AllowPipes != nil && !trusted {
+		options.Grants, err2 = w.allowedGrants(ctx, target, options)
+	}
+	var plan *pipeline.Plan
+	if err = err2; err == nil {
+		plan, err = w.Engine.Compile(ctx, target, options)
+	}
 	if err != nil {
 		// Located while the draft is still mapped to its pipeline.
 		located := errs.List{}
@@ -133,10 +150,10 @@ func (w *Workspace) verifyImports(plan *pipeline.Plan) error {
 		if !imported {
 			return
 		}
-		if integrity, err := resolve.Integrity(n.Manifest); err != nil || integrity != dep.Integrity {
+		if integrity, err := pipeIntegrity(n.Manifest); err != nil || integrity != dep.Integrity {
 			id := filepath.Base(n.Manifest.Dir)
 			problems = append(problems, errs.New(errs.Lock, "the imported pipe %s/%s no longer matches %s", storage.PipesFolder, id, resolve.LockFileName).
-				WithNode(path).WithHint("import it again (`datatug pipes import --replace`), or restore its files"))
+				WithNode(path).WithHint("import it again (`datatug pipe import --replace`), or restore its files"))
 		}
 	})
 	return problems.Err()
@@ -147,6 +164,11 @@ func (w *Workspace) verifyImports(plan *pipeline.Plan) error {
 // error is nil unless the request itself is unusable.
 func (w *Workspace) Validate(ctx context.Context, id string, req ValidateRequest) *Validation {
 	v := &Validation{Errors: []Problem{}, Warnings: []Problem{}}
+	if req.YAML == nil && req.Document == nil && w.IsDraft(ctx, id) {
+		v.Draft = true
+		v.Warnings = append(v.Warnings, Problem{Code: CodeDraft, Severity: SeverityWarning, File: w.rel(filepath.Join(w.pipelineDir(id), datatug.PipelineFileName)),
+			Message: "the pipeline is stored as a draft: it does not run", Hint: "save it again without `draft` once it validates"})
+	}
 	text, err := content(req.YAML, req.Document)
 	var c *compiled
 	if err == nil {
@@ -155,16 +177,10 @@ func (w *Workspace) Validate(ctx context.Context, id string, req ValidateRequest
 			s := string(text)
 			draft = &s
 		}
-		c, err = w.compile(ctx, id, draft, req.Manifest, req.Parameters, req.CoerceParameters, req.Grants, true)
+		c, err = w.compile(ctx, id, draft, req.Manifest, req.Parameters, req.CoerceParameters, req.Grants, true, req.forSave)
 	}
 	if err != nil {
-		for _, p := range w.problems(err) {
-			if p.Severity == SeverityWarning {
-				v.Warnings = append(v.Warnings, p)
-			} else {
-				v.Errors = append(v.Errors, p)
-			}
-		}
+		v.add(w.problems(err))
 		return v
 	}
 	for _, warning := range c.plan.Warnings {
@@ -174,6 +190,17 @@ func (w *Workspace) Validate(ctx context.Context, id string, req ValidateRequest
 	plan, _ := json.Marshal(c.plan) // a plan holds nothing that cannot be encoded
 	v.Plan = json.RawMessage(w.scrub(string(plan)))
 	return v
+}
+
+// add files findings under errors or warnings by their severity.
+func (v *Validation) add(problems []Problem) {
+	for _, p := range problems {
+		if p.Severity == SeverityWarning {
+			v.Warnings = append(v.Warnings, p)
+		} else {
+			v.Errors = append(v.Errors, p)
+		}
+	}
 }
 
 // ValidatePipe validates one pipe of the project's pipes/ folder on its own:
@@ -189,13 +216,7 @@ func (w *Workspace) ValidatePipe(ctx context.Context, id string) (*Validation, e
 	v := &Validation{Errors: []Problem{}, Warnings: []Problem{}}
 	plan, err := w.Engine.Compile(ctx, w.pipeDir(pipe.ID), openflange.CompileOptions{ValidateOnly: true, AssumeTargetGrants: true, Env: deny, Secrets: deny})
 	if err != nil {
-		for _, p := range w.problems(err) {
-			if p.Severity == SeverityWarning {
-				v.Warnings = append(v.Warnings, p)
-			} else {
-				v.Errors = append(v.Errors, p)
-			}
-		}
+		v.add(w.problems(err))
 		return v, nil
 	}
 	for _, warning := range plan.Warnings {

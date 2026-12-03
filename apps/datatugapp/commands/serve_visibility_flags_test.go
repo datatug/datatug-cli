@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"strings"
 	"testing"
 
@@ -13,7 +14,7 @@ func TestReadServeFlagsRejectsMissingSecurityAndStorageConfiguration(t *testing.
 	// permission to silently use a default owner, root or execution capability.
 	for _, missing := range []string{
 		serveProjectsRootFlag, serveAsFlag, serveRoleFlag, serveGroupFlag,
-		serveAllowWritesFlag, serveAllowOpaqueSQLFlag, serveAllowLiveConnsFlag,
+		serveAllowWritesFlag, serveAllowOpaqueSQLFlag, serveAllowLiveConnsFlag, pipeallow.FlagName,
 		serveHTTPOfflineFlag, serveExecTimeoutFlag, serveEvidenceDirFlag,
 		serveSnapshotByteCapFlag, serveSnapshotRetentionFlag,
 		serveDetectiveAIProfileFlag, serveIdleTimeoutFlag,

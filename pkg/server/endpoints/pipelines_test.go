@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
 	"github.com/datatug/datatug-cli/pkg/pipelines"
 	"github.com/datatug/datatug-cli/pkg/secureread"
@@ -64,6 +65,7 @@ func newPipelinesAPI(t *testing.T, caps Capabilities) *pipelinesAPI {
 	require.NoError(t, os.CopyFS(filepath.Join(dir, "pipes"), os.DirFS(filepath.Join("..", "..", "pipelines", "testdata", "email", "pipes"))))
 	scope := configureSemanticSession(t, dir, project, "alice", []string{"admin"})
 	restore(t, &pipelineRuns, pipelines.NewManager())
+	restore(t, &pipelineAllowPipes, pipeallow.Config{})
 	base := t.TempDir()
 	restore(t, &pipelineDatasetsStoreFor, func(projectID, dir string) (*pipedatasets.Store, error) {
 		return pipedatasets.Open(base, pipedatasets.ProjectKey(projectID, dir))
@@ -214,9 +216,46 @@ func TestPipelinesAPI_DesignValidateRunAndPreview(t *testing.T) {
 	into[pipelines.Pipeline](t, api.call(http.MethodPut, "/pipelines/customer-emails", map[string]any{"document": saved.Document, "ifHash": saved.Hash}), http.StatusOK)
 	into[pipelineChangeResponse](t, api.call(http.MethodPut, "/pipelines/customer-emails/layout", map[string]any{"nodes": map[string]any{"mask": map[string]any{"x": 5, "y": 6}}}), http.StatusOK)
 	refused(t, api.call(http.MethodPut, "/pipelines/customer-emails/layout", map[string]any{"nodes": map[string]any{"mask": map[string]any{"x": "left"}}}), http.StatusBadRequest, "INVALID_REQUEST")
-	strict := refused(t, api.call(http.MethodPut, "/pipelines/broken", map[string]any{"yaml": draft, "strict": true}), http.StatusBadRequest, "INVALID_REQUEST")
-	assert.Contains(t, string(strict.Details.(json.RawMessage)), `"validation"`)
+
+	// A pipeline that does not validate is refused with its findings ...
+	strict := refused(t, api.call(http.MethodPut, "/pipelines/broken", map[string]any{"yaml": draft}), http.StatusBadRequest, "INVALID_REQUEST")
+	var findings struct {
+		Validation pipelines.Validation `json:"validation"`
+	}
+	require.NoError(t, json.Unmarshal(strict.Details.(json.RawMessage), &findings))
+	require.NotEmpty(t, findings.Validation.Errors)
+	assert.Equal(t, "E_REF", findings.Validation.Errors[0].Code)
+	assert.Equal(t, "mask", findings.Validation.Errors[0].Node)
 	assert.NoDirExists(t, filepath.Join(api.dir, "pipelines", "broken"))
+	refused(t, api.call(http.MethodPut, "/pipelines/broken", map[string]any{"yaml": draft, "strict": false}), http.StatusBadRequest, "INVALID_REQUEST")
+	// ... unless it is kept as a draft: stored, marked, and not run.
+	kept := into[pipelines.Pipeline](t, api.call(http.MethodPut, "/pipelines/broken", map[string]any{"yaml": draft, "draft": true,
+		"layout": map[string]any{"nodes": map[string]any{"mask": map[string]any{"x": 1, "y": 2}}, "extensions": map[string]any{"x-zoom": 2, "x-datatug-draft": false}}}), http.StatusOK)
+	assert.True(t, kept.Draft)
+	assert.False(t, kept.Validation.OK)
+	assert.True(t, kept.Validation.Draft)
+	assert.Equal(t, "W_DRAFT", kept.Validation.Warnings[0].Code)
+	assert.Equal(t, map[string]any{"x-zoom": float64(2)}, kept.Layout.Extensions, "the mark is not part of the layout a client reads or writes")
+	list = into[pipelinesListResponse](t, api.call(http.MethodGet, "/pipelines", nil), http.StatusOK)
+	require.Len(t, list.Pipelines, 2)
+	assert.Equal(t, "broken", list.Pipelines[0].ID)
+	assert.True(t, list.Pipelines[0].Draft)
+	assert.False(t, list.Pipelines[1].Draft)
+	notRun := refused(t, api.call(http.MethodPost, "/pipelines/broken/runs", api.runBody(nil)), http.StatusBadRequest, "INVALID_REQUEST")
+	assert.Contains(t, string(notRun.Details.(json.RawMessage)), "pipelines/broken is a draft: it does not run")
+	assert.Empty(t, into[pipelineRunsResponse](t, api.call(http.MethodGet, "/pipelines/broken/runs", nil), http.StatusOK).Runs)
+	// A layout save neither makes nor unmakes a draft.
+	into[pipelineChangeResponse](t, api.call(http.MethodPut, "/pipelines/broken/layout", map[string]any{"nodes": map[string]any{"mask": map[string]any{"x": 9, "y": 9}}}), http.StatusOK)
+	assert.True(t, into[pipelines.Pipeline](t, api.call(http.MethodGet, "/pipelines/broken", nil), http.StatusOK).Draft)
+	into[pipelineChangeResponse](t, api.call(http.MethodPut, "/pipelines/customer-emails/layout", map[string]any{"extensions": map[string]any{"x-datatug-draft": true}}), http.StatusOK)
+	assert.False(t, into[pipelines.Pipeline](t, api.call(http.MethodGet, "/pipelines/customer-emails", nil), http.StatusOK).Draft)
+	// `draft: true` on a pipeline that validates stores it as a clean pipeline; a clean save clears the mark and keeps the layout.
+	fixed := into[pipelines.Pipeline](t, api.call(http.MethodPut, "/pipelines/broken", map[string]any{"yaml": serverEmailPipeline, "draft": true}), http.StatusOK)
+	assert.False(t, fixed.Draft)
+	assert.True(t, fixed.Validation.OK)
+	assert.Empty(t, fixed.Validation.Warnings)
+	assert.Contains(t, fixed.Layout.Nodes, "mask")
+	into[pipelineChangeResponse](t, api.call(http.MethodDelete, "/pipelines/broken", nil), http.StatusOK)
 
 	// Run: 202 with the status, then polled until it ends.
 	started := api.call(http.MethodPost, "/pipelines/customer-emails/runs", api.runBody(map[string]any{"previewLimit": 3}))
@@ -306,7 +345,7 @@ func TestPipelinesAPI_CapabilitiesAndRefusals(t *testing.T) {
 	for _, read := range []string{"/pipes", "/pipelines", "/pipeline-datasets"} {
 		assert.Equal(t, http.StatusNotFound, api.call(http.MethodGet, read, nil).Code, read)
 	}
-	assert.Equal(t, http.StatusOK, api.call(http.MethodPut, "/pipelines/echo", `{"yaml":"nodes: {}"}`).Code)
+	assert.Equal(t, http.StatusOK, api.call(http.MethodPut, "/pipelines/echo", `{"yaml":"nodes: {}","draft":true}`).Code)
 
 	// Every route names its project; a project that is not served is not found.
 	api.router = writable
@@ -347,9 +386,8 @@ func TestPipelinesAPI_CapabilitiesAndRefusals(t *testing.T) {
 	invalid := refused(t, api.call(http.MethodPost, "/pipelines/echo/runs", api.runBody(map[string]any{"parameters": map[string]any{"nope": 1}})), http.StatusBadRequest, "INVALID_REQUEST")
 	assert.Contains(t, string(invalid.Details.(json.RawMessage)), "E_PARAM")
 	refused(t, api.call(http.MethodPost, "/pipelines/echo/runs", api.runBody(map[string]any{"inputs": map[string]any{"text": []any{}}, "grants": []string{"subprocess"}})), http.StatusForbidden, "ACCESS_DENIED")
-	granted := into[pipelines.Validation](t, api.call(http.MethodPost, "/pipelines/echo/validate", map[string]any{"grants": []string{"bogus grant"}}), http.StatusOK)
-	require.False(t, granted.OK)
-	assert.Equal(t, "E_PARAM", granted.Errors[0].Code)
+	noGrants := refused(t, api.call(http.MethodPost, "/pipelines/echo/validate", map[string]any{"grants": []string{"subprocess"}}), http.StatusForbidden, "ACCESS_DENIED")
+	assert.Contains(t, noGrants.Error.Message, "--allow-pipes")
 
 	// Inputs travel in the body; numbers keep their digits.
 	status := api.run("echo", map[string]any{"inputs": map[string]any{"text": []any{"ABC", "Def"}}})

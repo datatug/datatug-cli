@@ -8,10 +8,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipelinesDatasetsCommand is `datatug pipelines datasets`.
+// pipelinesDatasetsCommand is `datatug pipeline dataset`.
 func pipelinesDatasetsCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "datasets",
+		Use:   "dataset",
 		Short: "List, inspect and refresh pipeline datasets: the DuckDB snapshots pipelines write",
 		Long: `A pipeline dataset is what the sink builtin:datatug/dataset stores: one DuckDB
 file per dataset, private to you, outside every Git repository

@@ -139,6 +139,16 @@ server:
           maskedColumns: [cardNumber, secret]
 ```
 
+### Pipes that run with permissions
+
+#### REQ: allow-pipes
+
+A pipeline run started over HTTP MUST run a pipe that needs a permission (a process, the network, files of the host) only when the operator allowed that pipe, with `--allow-pipes` or with `server.allowPipes` of the settings file (`~/.datatug.yaml` or the `--config` file). An entry is `<runtime>` or `<runtime>:<path>`; the runtimes are the script languages of the OpenFlange manifest (`python`, `r`, `node`) and the implementation types `executable` and `http`; a path is relative to the project root, names one pipe folder or one script file, and MUST NOT be absolute, leave the project or contain a pattern. The default is empty. An allowed pipe MUST get exactly the permissions its manifest declares. A request MUST NOT be able to add to the list (`grants` in a request answers 403). A run that uses a pipe that is not allowed MUST be refused before anything starts, naming the node and the flag value that would allow it. `GET /datatug/pipes` MUST mark every pipe `runnable` or not, with the reason (`notRunnable`) and, where an entry can allow it, the exact flag value (`allowWith`), and MUST list the entries in force for the project with their source and scope (`allowPipes[]: {entry, source, scope}`).
+
+#### REQ: allow-pipes-operator-only
+
+The list MUST be read from the flag and from the settings file of the person who runs the server only, never from a file of a served project. The settings file has two scopes: `all.entries` for every served project and `projects[].entries` for the project in the folder `path` (compared with symbolic links resolved; an optional `id` must match as well). Entries of the flag apply to every served project. Flag and file are joined (entries only add). A bad entry or an unknown key MUST stop the server before it listens, naming the file and the line. Startup MUST print every entry in force with its scope and its source. A server bound to a declared source profile MUST refuse to start with allowed pipes.
+
 ### URL agent suffix
 
 #### REQ: agent-suffix-format
@@ -161,6 +171,7 @@ The URL the agent navigates the browser to MUST embed the agent's listening addr
 | `--snapshot-byte-cap` |  | int | `2097152` | Maximum canonical bytes retained for one snapshot. |
 | `--snapshot-retention` |  | duration | `720h` | Retention before snapshot bytes expire. |
 | `--idle-timeout` |  | duration | `0` | Exit after this long with no HTTP request (`0` = never). |
+| `--allow-pipes` |  | string array | — | Pipes that may run with the permissions they declare in runs started over HTTP: `<runtime>` or `<runtime>:<path>`, comma-separated, repeatable. Joined with `server.allowPipes` of the settings file. |
 
 ## Exit codes
 
@@ -183,6 +194,12 @@ The URL the agent navigates the browser to MUST embed the agent's listening addr
 | [ui](../ui/README.md) | Independent. TUI does not consume the HTTP API. |
 
 ## Acceptance Criteria
+
+### AC: only-allowed-pipes-run
+
+**Requirements:** serve#req:allow-pipes, serve#req:allow-pipes-operator-only
+
+`pkg/pipeallow/pipeallow_test.go` covers the syntax, path escapes, matching, broad and narrowed entries, the scopes and the settings file with file and line. `pkg/pipelines/allow_test.go` and `pkg/server/endpoints/pipelines_allow_test.go` run a pipe that starts a process: refused by default and with grants in the request, refused under a scope of another project, run when allowed. `apps/datatugapp/commands/serve_allow_pipes_test.go` starts `serve` with the flag, the settings file, both, bad entries, and a project that carries its own list (ignored).
 
 ### AC: result-route-reads-the-files
 

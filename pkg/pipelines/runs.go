@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -500,11 +501,6 @@ func producersOf(plan *pipeline.Plan, prefix string, outer map[string][]runner.T
 			into[key] = append(into[key], l.points...)
 		}
 	}
-	for _, port := range plan.Outputs {
-		if prefix == "" && port.From != nil && into["outputs."+port.Name] == nil {
-			into["outputs."+port.Name] = []runner.TapPoint{{Node: port.From.Node, Port: port.From.Port}}
-		}
-	}
 	for _, node := range plan.Nodes {
 		if node.Sub != nil {
 			producersOf(node.Sub, prefix+node.ID+"/", into, into)
@@ -591,18 +587,11 @@ func (m *Manager) admit() error {
 			WithHint("wait for a run to end, or cancel one")
 	}
 	for len(m.order) >= MaxRuns {
-		evicted := false
-		for i, id := range m.order {
-			if ended(m.runs[id]) {
-				delete(m.runs, id)
-				m.order = append(m.order[:i], m.order[i+1:]...)
-				evicted = true
-				break
-			}
-		}
-		if !evicted {
-			break // unreachable: MaxActiveRuns < MaxRuns
-		}
+		// Fewer than MaxActiveRuns runs are in progress and MaxActiveRuns is
+		// below MaxRuns: one of the kept runs has ended.
+		i := slices.IndexFunc(m.order, func(id string) bool { return ended(m.runs[id]) })
+		delete(m.runs, m.order[i])
+		m.order = slices.Delete(m.order, i, i+1)
 	}
 	return nil
 }
@@ -641,7 +630,11 @@ type StartOptions struct {
 // and the error is its validation errors. ctx bounds the whole run, so a
 // server passes one that outlives the request.
 func (m *Manager) Start(ctx context.Context, w *Workspace, pipelineID string, req RunRequest, o StartOptions) (*Run, error) {
-	c, err := w.compile(ctx, pipelineID, nil, nil, req.Parameters, req.CoerceParameters, req.Grants, false)
+	if w.IsDraft(ctx, pipelineID) {
+		return nil, errs.New(errs.Unsupported, "pipelines/%s is a draft: it does not run", pipelineID).
+			WithHint("save it again without `draft` once it validates")
+	}
+	c, err := w.compile(ctx, pipelineID, nil, nil, req.Parameters, req.CoerceParameters, req.Grants, false, false)
 	if err != nil {
 		return nil, err
 	}
@@ -657,10 +650,8 @@ func (m *Manager) Start(ctx context.Context, w *Workspace, pipelineID string, re
 		captures: map[runner.TapPoint]*capture{}, nodeLogs: map[string]int{}, producers: map[string][]runner.TapPoint{}}
 	run.info = &runInfo{pipelineID: pipelineID, runID: run.id, hash: c.hash, plan: c.plan}
 	producersOf(c.plan, "", nil, run.producers)
+	// A compiled plan has the runtime handle (Spec) of every node.
 	c.plan.Walk(func(_ string, n *pipeline.Node) {
-		if n.Spec == nil {
-			return
-		}
 		for _, value := range n.Spec.Secrets {
 			if value == "" {
 				continue

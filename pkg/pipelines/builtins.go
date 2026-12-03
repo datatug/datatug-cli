@@ -256,7 +256,7 @@ func datasetError(err error, name string) error {
 		return errs.New(errs.Resource, "%s", err.Error())
 	case errors.Is(err, pipedatasets.ErrNotFound):
 		return errs.New(errs.Runtime, "there is no pipeline dataset %q", name).
-			WithHint("run the pipeline that writes it: `datatug pipelines datasets refresh %s`", name)
+			WithHint("run the pipeline that writes it: `datatug pipeline dataset refresh %s`", name)
 	case errors.Is(err, pipedatasets.ErrRequiresCGO):
 		return errs.New(errs.Unsupported, "%s", err.Error())
 	}
@@ -293,6 +293,9 @@ func (w *Workspace) runDataset(ctx context.Context, n *adapter.Node, nio *adapte
 	provenance := pipedatasets.Provenance{Node: n.ID, Sources: info.lineage(n.ID)}
 	if info != nil {
 		provenance.PipelineID, provenance.RunID, provenance.PipelineHash = info.pipelineID, info.runID, info.hash
+	}
+	if access := w.opts.Access; access.Context != "" {
+		provenance.WrittenBy = &pipedatasets.WrittenBy{Principal: access.Principal, Context: access.Context}
 	}
 	written, err := writer.Commit(ctx, provenance)
 	if err != nil {
@@ -341,6 +344,13 @@ func (w *Workspace) runDatasetSource(ctx context.Context, n *adapter.Node, nio *
 	emit := func(row []byte) error {
 		rows++
 		return out.Add(ctx, stream.Raw(bytes.Clone(row)))
+	}
+	read := datasets
+	if sqlText == "" {
+		read = []string{name}
+	}
+	if err := w.mayReadDatasets(read); err != nil {
+		return err
 	}
 	var err error
 	if sqlText != "" {

@@ -2,7 +2,7 @@
 
 The HTTP contract of OpenFlange pipelines in `datatug serve`: the library of pipes, the pipelines of a
 project, runs with previews and logs, and pipeline datasets. The same JSON shapes are printed by
-`datatug pipes ... --json` and `datatug pipelines ... --json`. The Go types are in
+`datatug pipe ... --json` and `datatug pipeline ... --json`. The Go types are in
 `pkg/pipelines/contract.go`; the handlers in `pkg/server/endpoints/pipelines.go`.
 
 ## Conventions
@@ -16,9 +16,13 @@ project, runs with previews and logs, and pipeline datasets. The same JSON shape
     `datatug serve --allow-writes`; without it they answer 403 `ACCESS_DENIED`.
   - Routes that return rows (`.../preview`, `/pipeline-datasets/:name/rows`) are refused to an agent
     (a request with the agent header): 403 `FIELD_PROTECTION_RAW_REFUSED`.
-  - A run takes **no grants from a request** (`grants` in the body of a run answers 403): a grant lets
-    a pipe start a process, reach the network or read files of the host. Validation accepts `grants`
-    to show what a grant would change.
+  - **Which pipes may run with permissions is decided by the operator of the server, never by a
+    request.** A pipe that starts a process (`script` in Python, R or Node, `executable`) or calls a
+    remote service (`http`) runs only when the operator allowed it (see [Allowed pipes](#allowed-pipes));
+    by default none is. `grants` in the body of a run or of a validation answers 403. Pipes that run
+    inside the host (builtins, `std:`, expressions, Starlark scripts) need nothing.
+  - Rows of a pipeline dataset are read only under the session that wrote it (see
+    [Pipeline datasets](#pipeline-datasets)).
   - Query nodes read through the path of `POST /exec/run_query`: the session, policies and labels of
     the server. The server runs saved queries (`query`) and inline TugQL (`tugql` + `database`), never
     inline SQL (`sql` fails the node with `E_UNSUPPORTED`).
@@ -39,8 +43,8 @@ project, runs with previews and logs, and pipeline datasets. The same JSON shape
 
   | Status | `error.code` | When |
   |---|---|---|
-  | 400 | `MISSING_PARAMETER`, `INVALID_REQUEST` | A missing `project`/`ref`/`environment`/`securityContextId`; a bad body; any finding of the engine (`details.problems`); a strict save of an invalid pipeline (`details.validation`) |
-  | 403 | `ACCESS_DENIED`, `FIELD_PROTECTION_RAW_REFUSED` | No write capability; grants in a run; rows asked by an agent |
+  | 400 | `MISSING_PARAMETER`, `INVALID_REQUEST` | A missing `project`/`ref`/`environment`/`securityContextId`; a bad body; any finding of the engine (`details.problems`); a save of a pipeline that does not validate, without `draft` (`details.validation`); a run of a draft |
+  | 403 | `ACCESS_DENIED`, `FIELD_PROTECTION_RAW_REFUSED` | No write capability; `grants` in a request; a run that uses a pipe the operator has not allowed (`details.problems[]` with `E_PERMISSION`, the node and the flag that would allow it); rows of a dataset written under another session; rows asked by an agent |
   | 404 | `NOT_FOUND` | Unknown project, pipeline, pipe, run or dataset (`details.problems[0].hint` often has `did you mean`) |
   | 409 | `REVISION_CONFLICT`, `STALE_CONTEXT` | `ifHash`/`If-Match` does not match; the dataset is being written; `securityContextId` is not the session's |
   | 429 | `TOO_MANY_RUNS` | 8 runs are in progress |
@@ -99,6 +103,7 @@ The library. `std`, `builtin` and `project` are lists of **PipeContract**; `adap
   ],
   "implementation": "script", "language": "starlark", "location": "local-go",
   "supported": true,
+  "runtime": "starlark", "runnable": true,
   "files": ["OPENFLANGE.md", "mask.star"],
   "documentation": "...markdown body of OPENFLANGE.md..."
 }
@@ -111,8 +116,44 @@ The library. `std`, `builtin` and `project` are lists of **PipeContract**; `adap
   lacks, no cgo for the dataset pipes). A node that uses such a pipe fails validation with `E_UNSUPPORTED`.
 - `permissions` (when present) is what the pipe needs granted; `imported` is the lockfile pin of an
   imported pipe (`{reference, resolved, version, revision?, integrity, modified}`); `problems` lists
-  the findings of a pipe whose manifest is not valid. Keys this document does not name (for example a
-  future `batch` of the manifest) are to be ignored by a client.
+  the findings of a pipe whose manifest is not valid. Keys this document does not name are to be
+  ignored by a client.
+- `runtime` is what the operator's allow-list names: the `language` of a script (`python`, `r`, `node`,
+  `starlark`), else the implementation type (`executable`, `http`, `builtin`, `expression`, `pipeline`).
+- `runnable` is whether a run on this server may use the pipe: it is `supported` and it either needs
+  no permission or is on the operator's allow-list. When `false`, `notRunnable` is the reason and
+  `allowWith` the exact flag that would allow it. Show it as a badge; the operator, not the designer,
+  can change it:
+
+  ```json
+  {"ref": "../../pipes/score", "implementation": "script", "language": "python", "supported": true,
+   "runtime": "python", "runnable": false,
+   "notRunnable": "it runs as python and needs subprocess; the operator of this host has not allowed it",
+   "allowWith": "--allow-pipes=python:pipes/score"}
+  ```
+
+  A composite pipe (`pipeline`) is judged by the pipes inside it when a pipeline that uses it is
+  validated or run. `allowWith` can be absent while `runnable` is `false`: a pipe that is not
+  `supported`, or a pipe that runs inside the host (Starlark, a builtin) but declares a permission;
+  no entry names such a runtime, so only the person who runs the pipeline on the command line can
+  grant it (`datatug pipeline run --grant`).
+- `batch` (read-only, present when the manifest declares it) is the batch mode of the pipe:
+  `{"maxItems": 500, "maxWaitMs": 200, "delivery": "..."}` — the implementation gets its input in slices
+  of at most `maxItems` items, held back for at most `maxWaitMs` milliseconds; `delivery` is passed
+  through from the manifest when set. A designer can show it; it cannot be changed over this API.
+
+The library also says which allow-list is in force for this project: `allowPipesEnforced` (always `true`
+on a server) and `allowPipes`, a list of `{entry, source, scope}`: `entry` in the syntax of the flag,
+`source` is `--allow-pipes` or a settings file and line, `scope` is `all` (every served project) or
+`project` (this project's folder only):
+
+```json
+"allowPipesEnforced": true,
+"allowPipes": [
+  {"entry": "r", "source": "--allow-pipes", "scope": "all"},
+  {"entry": "python:pipes/score", "source": "/home/me/.datatug.yaml:7", "scope": "project"}
+]
+```
 
 The DataTug builtins:
 
@@ -162,10 +203,10 @@ part of the graph or of the hash).
 
 ```json
 {"pipelines": [{"id": "customer-emails", "title": "", "hasManifest": false, "hasLayout": true, "nodes": 4,
-                "hash": "sha256-908eac53..."}]}
+                "hash": "sha256-908eac53...", "draft": false}]}
 ```
 
-A file that cannot be parsed is listed with `nodes: -1`.
+A file that cannot be parsed is listed with `nodes: -1`. `draft: true` marks work in progress (see the save).
 
 ### GET /pipelines/:id
 
@@ -188,6 +229,7 @@ A file that cannot be parsed is listed with `nodes: -1`.
   },
   "layout": {"nodes": {"customers": {"x": 40, "y": 80}}},
   "hash": "sha256-908eac53...",
+  "draft": false,
   "validation": Validation
 }
 ```
@@ -206,10 +248,51 @@ A file that cannot be parsed is listed with `nodes: -1`.
 
 Body **SavePipelineRequest**: exactly one of `yaml` (text, kept byte for byte) or `document` (written
 as canonical YAML); optional `manifest`, `layout`, `ifHash` (the hash the client read; the header
-`If-Match` is the same), `strict`.
+`If-Match` is the same), `draft`.
 
-- A pipeline with validation errors **is saved** (work in progress is kept) and the answer carries the
-  findings, unless `strict: true` (400 with `details.validation`) or the YAML cannot be parsed (400).
+**A save is clean by default**: a pipeline that does not validate is refused and nothing is written.
+
+```
+PUT /datatug/pipelines/customer-emails?project=shop
+{"document": {...}, "layout": {...}, "ifHash": "sha256-908eac53..."}
+
+400
+{"error": {"code": "INVALID_REQUEST", "message": "the pipeline has 1 validation error(s)", "requestId": "..."},
+ "details": {"validation": {"ok": false, "errors": [
+   {"code": "E_REF", "severity": "error", "node": "mask", "port": "email", "path": "nodes.mask.inputs.email.from",
+    "message": "node \"lowercase\" (pipe lowercase) has no output \"txt\"", "hint": "did you mean `lowercase.outputs.text`?"}],
+   "warnings": []}}}
+```
+
+**Work in progress is kept only when the request says so**, with `draft: true`:
+
+```
+PUT /datatug/pipelines/customer-emails?project=shop
+{"document": {...}, "layout": {...}, "ifHash": "sha256-908eac53...", "draft": true}
+
+200
+{"id": "customer-emails", "draft": true, "hash": "sha256-41c0...",
+ "validation": {"ok": false, "draft": true, "errors": [ ...the same findings... ],
+                "warnings": [{"code": "W_DRAFT", "severity": "warning", "file": "pipelines/customer-emails/pipeline.yaml",
+                              "message": "the pipeline is stored as a draft: it does not run",
+                              "hint": "save it again without `draft` once it validates"}]},
+ ...}
+```
+
+- A draft is listed and read with `draft: true`, and every validation of the stored pipeline carries
+  `draft: true` and the warning `W_DRAFT`, so that it never passes for a finished pipeline.
+- A draft **does not run**: `POST .../runs` and the refresh of a dataset answer 400 with
+  `details.problems[0]` = `{code: "E_UNSUPPORTED", message: "pipelines/<id> is a draft: it does not run"}`.
+- The mark goes away by a save that validates (with or without `draft`): `draft: true` on a pipeline
+  that validates stores a clean pipeline, so a designer may always send it while the user edits and
+  leave it out for an explicit "save".
+- What a save checks is the pipeline itself: references, ports, parameters, types. It does not ask
+  whether the operator allows its pipes to run; that is answered by `POST .../validate`, by
+  `runnable` of each pipe and by the run.
+- YAML that cannot be parsed is refused (400) also with `draft: true`.
+- The mark is kept in the layout file (`x-datatug-draft: true` in `pipeline.layout.yaml`), so
+  `pipeline.yaml` stays a plain OpenFlange document. A client cannot set or clear it through `layout`.
+  A pipeline file written by hand carries no mark: it is then reported by its validation errors only.
 - 409 `REVISION_CONFLICT` when `ifHash` does not match the stored pipeline. Read it again.
 - Answers the saved **Pipeline** (200), `ETag` set.
 
@@ -224,7 +307,7 @@ Body **Layout**. Answers `{"ok": true}`. Use it for moves on the canvas: it does
 ### POST /pipelines/:id/validate
 
 Body **ValidateRequest** (all optional): `yaml` or `document` (a draft; without them the stored
-pipeline is validated; the id need not exist yet), `manifest`, `parameters`, `grants`. Always 200 for
+pipeline is validated; the id need not exist yet), `manifest`, `parameters`. Always 200 for
 a readable body:
 
 ```json
@@ -245,7 +328,69 @@ a readable body:
 When `ok`, `plan` is the compiled plan of the engine: `{spec, target, inputs, outputs, order: [node ids],
 nodes: {<id>: {pipe, resolved, pipeId, version, adapter, implementation, language?, location, parameters,
 enabledInputs, enabledOutputs}}, edges: [{from, to, mediaType, conversion}], warnings}`. Validation is
-cheap (it runs nothing and reads no database); call it on every edit, debounced.
+cheap (it runs nothing and reads no database); call it on every edit, debounced. A node whose pipe the
+operator has not allowed is an error `E_PERMISSION` with `node` set and the flag in `hint`.
+
+### Allowed pipes
+
+The person who starts the server says which pipes may run with permissions:
+
+```
+datatug serve --allow-pipes=r,python:pipes/score/score.py
+```
+
+- An entry is `<runtime>` (every pipe of that runtime) or `<runtime>:<path>` (one pipe: its folder, or
+  its script file, relative to the root of the project). Entries are separated by commas; the flag
+  may be repeated. The runtimes are those of the OpenFlange manifest: the script languages `python`,
+  `r`, `node`, and the implementation types `executable` and `http`. Anything else is refused at
+  startup. (There is no `duckdb` or `shell` runtime in OpenFlange: a shell script is an `executable`
+  pipe, and the DuckDB pipes are DataTug builtins that need no entry.)
+- An allowed pipe gets **exactly the permissions its manifest declares** (a process, the declared
+  network hosts, the declared file paths) and nothing more. A pipe that is not on the list and needs a
+  permission does not run: the run is refused before anything starts (403, `E_PERMISSION`, with the
+  node and the flag that would allow it). An `http` pipe needs its own entry.
+- Entries only add. `python` covers every Python pipe, so `python,python:pipes/score` is the same as
+  `python`; there are no exclusions.
+- A path is cleaned (`./pipes/score/` is `pipes/score`) and matched exactly: no patterns (`*`, `?`,
+  `[` are refused), no prefixes, no absolute paths, nothing that leaves the project (`..`). A pipe
+  fetched from a registry at run time lies outside the project and is matched by a broad entry only;
+  an imported pipe lies in `pipes/` and is matched like any other.
+- A bare pipe id is not an entry: it would be ambiguous with a runtime name, and the path says the
+  same without doubt.
+- The same list can be kept in the **settings file of the operator** (`~/.datatug.yaml`, or the file
+  given with `--config`), in two scopes:
+
+  ```yaml
+  server:
+    allowPipes:
+      all:                       # every project this server serves
+        entries: [r, "python:pipes/score/score.py"]
+      projects:                  # one project only
+        - path: /home/me/projects/shop     # the folder of the project (required)
+          id: shop                         # optional: must match as well
+          entries: ["executable:pipes/fetch"]
+  ```
+
+  The flag and the file are joined: entries only add, so there is nothing for one to override in the
+  other. Entries of the flag apply to every served project (it is the operator's explicit choice for
+  that server process). A project scope is bound to the **folder** of the project, compared with
+  symbolic links resolved, because a project states its own id and a clone could state the id of
+  another; when a project moves, its scope stops applying until the path is updated (the startup
+  output says `applies to no served project`). A bad entry or an unknown key stops the server before
+  it listens, with the file and the line.
+- The list is **never read from a file of a project**: a cloned project cannot allow its own scripts.
+- `datatug serve` prints the list in force at startup, each entry with its scope and its source;
+  `datatug config allowed-pipes` prints what the settings file allows; `GET /pipes` has it per project.
+- A server bound to a declared source profile refuses to start with allowed pipes, as it does with
+  `--allow-writes`.
+- On the command line nothing changes: `datatug pipeline run --grant ...` is given by the person who
+  runs the pipeline, per run, as before. `--allow-pipes` is not offered there.
+
+Planned, not in this version: pipes that a project declares and the user approves, once for a run or
+remembered on first use. A remembered approval will live in the same settings file, bound to the
+content hash of the pipe (a changed script asks again) and to the project, unless the user approves
+it for all projects. The two scopes above (`all`, `projects[]`) are where such `approvals` will be
+added beside `entries`, without changing what exists.
 
 ## Runs
 
@@ -363,11 +508,22 @@ cgo build; `available` says whether this host has them.
      "pipelineHash": "sha256-...", "startedAt": "...", "finishedAt": "...", "rows": 4, "bytes": 1160, "fileBytes": 274432,
      "columns": [{"name": "CustomerId", "type": "BIGINT"}, {"name": "Email", "type": "VARCHAR"}],
      "sources": [{"node": "customers", "kind": "query", "queryId": "customers/all-customers", "environment": "local", "connection": "chinook"}],
+     "writtenBy": {"principal": "alice", "context": "eee4ee13..."},
      "freshness": {"ageSeconds": 12, "stale": false},
-     "table": "customers"}
+     "table": "customers", "readable": true}
   ]
 }
 ```
+
+`writtenBy` (`{principal, context}`) is the session that wrote the dataset: the principal and a
+fingerprint of its access policies. `readable` says whether the session of this request may read its
+rows; when `false`, `unreadable` is the reason. **Rows are read only under the session that wrote
+them**: `.../rows` answers 403 `ACCESS_DENIED` and a `builtin:datatug/dataset-source` node fails with
+`E_PERMISSION` when the context differs, because the rows were filtered and masked for the writer and
+the reader may be allowed less. The local owner of the project (the person who runs the server
+without a restricting policy set; never an agent) reads every dataset. A dataset written before this
+rule has no `writtenBy` and is readable by the local owner only. Refreshing a dataset writes it under
+the session that refreshes. The list and the metadata stay visible to every session.
 
 `freshness.stale` is true with `reason` `pipeline-changed` or `pipeline-missing`. `table` is the name of
 the dataset in the SQL of `builtin:datatug/dataset-source`. With `available: false`, `unavailable` is the reason.
@@ -392,16 +548,17 @@ wrote the dataset: 202 with its **RunStatus** and `Location` of the run.
 
 ## A designer session
 
-1. `GET /pipes` once: the palette, with contracts for the property panels and `supported` for badges.
+1. `GET /pipes` once: the palette, with contracts for the property panels and `supported`/`runnable` for badges.
 2. `GET /pipelines`, `GET /pipelines/:id`: draw `document` at the positions of `layout`.
 3. On an edit: `POST /pipelines/:id/validate` with the draft `document`; mark `errors[].node`/`port`.
-4. Save: `PUT /pipelines/:id` with `document`, `layout`, `ifHash`. Moves only: `PUT .../layout`.
+4. Save: `PUT /pipelines/:id` with `document`, `layout`, `ifHash`; add `draft: true` to keep work that
+   does not validate yet (autosave), leave it out for a save that must be clean. Moves only: `PUT .../layout`.
 5. Run: `POST .../runs`, then `GET .../runs/:run?since=<revision>&wait=20` in a loop; colour nodes by
    `nodes[].state`, show counters; on a click on a port `GET .../preview`.
 6. Cancel: `DELETE .../runs/:run`.
 
 ## Not in this version
 
-Server-sent events (polling only); writing project pipes over HTTP (only import); grants for runs over
-HTTP; `$secret` providers (a pipeline that needs a secret fails validation on the server); runs that
+Server-sent events (polling only); writing project pipes over HTTP (only import); pipes approved per project by the user
+(see Allowed pipes); `$secret` providers (a pipeline that needs a secret fails validation on the server); runs that
 survive a restart.

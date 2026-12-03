@@ -201,8 +201,7 @@ func TestSaveGetListDeletePipeline(t *testing.T) {
 	assert.Equal(t, "E_UNCONNECTED", saved.Validation.Errors[0].Code)
 	assert.Equal(t, "mask", saved.Validation.Errors[0].Node)
 	assert.Equal(t, "pipelines/wip/pipeline.yaml", saved.Validation.Errors[0].File)
-	assert.Nil(t, saved.Layout)
-	_, err = k.w.SavePipeline(ctx, "wip2", SavePipelineRequest{YAML: &wip, Strict: true})
+	_, err = k.w.SavePipeline(ctx, "wip2", SavePipelineRequest{YAML: &wip})
 	require.Error(t, err)
 	validation, ok := ValidationOf(err)
 	require.True(t, ok)
@@ -211,7 +210,7 @@ func TestSaveGetListDeletePipeline(t *testing.T) {
 	_, ok = ValidationOf(errors.New("other"))
 	assert.False(t, ok)
 	// A strict save validates against the stored manifest when none is given.
-	_, err = k.w.SavePipeline(ctx, "wip", SavePipelineRequest{YAML: ptr(emailPipeline), Strict: true})
+	_, err = k.w.SavePipeline(ctx, "wip", SavePipelineRequest{YAML: ptr(emailPipeline)})
 	require.NoError(t, err)
 
 	_, err = k.w.SavePipeline(ctx, "wip", SavePipelineRequest{YAML: &wip, Layout: &Layout{Nodes: map[string]map[string]any{"mask": {"x": "left", "y": 1.0}}}})
@@ -328,4 +327,68 @@ func TestValidateProjectPipe(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, v.OK)
 	assert.Equal(t, "pipes/mask-email/mask.star", v.Errors[0].File)
+}
+
+// A pipeline that does not validate is stored only as a draft: marked in its
+// layout file, shown as one, and cleared by the first save that validates.
+func TestDraftsAreMarkedListedAndCleared(t *testing.T) {
+	k := newKit(t, Options{})
+	wip := "spec: openflange.org/pipeline/v0.1\nnodes:\n  mask:\n    pipe: ../../pipes/mask-email\n"
+	assert.False(t, k.w.IsDraft(ctx, "wip"), "a pipeline that does not exist")
+	assert.Empty(t, Drafts(k.dir))
+
+	_, err := k.w.SavePipeline(ctx, "wip", SavePipelineRequest{YAML: &wip})
+	require.Error(t, err)
+	assert.NoDirExists(t, filepath.Join(k.dir, "pipelines", "wip"), "a refused save writes nothing")
+
+	saved, err := k.w.SavePipeline(ctx, "wip", SavePipelineRequest{YAML: &wip, Draft: true,
+		Layout: &Layout{Nodes: map[string]map[string]any{"mask": {"x": 1, "y": 2}}, Extensions: map[string]any{"x-zoom": 2, layoutDraftKey: false}}})
+	require.NoError(t, err)
+	assert.True(t, saved.Draft)
+	assert.True(t, saved.Validation.Draft)
+	assert.Equal(t, CodeDraft, saved.Validation.Warnings[0].Code)
+	assert.Equal(t, "pipelines/wip/pipeline.yaml", saved.Validation.Warnings[0].File)
+	assert.Equal(t, map[string]any{"x-zoom": 2}, saved.Layout.Extensions)
+	stored, err := os.ReadFile(filepath.Join(k.dir, "pipelines", "wip", "pipeline.layout.yaml"))
+	require.NoError(t, err)
+	assert.Contains(t, string(stored), "x-datatug-draft: true")
+	assert.True(t, k.w.IsDraft(ctx, "wip"))
+	assert.Equal(t, []string{"wip"}, Drafts(k.dir))
+	list, err := k.w.ListPipelines(ctx)
+	require.NoError(t, err)
+	require.Len(t, list, 1)
+	assert.True(t, list[0].Draft)
+	// A draft that is validated as it would be after an edit is not the stored draft.
+	assert.False(t, k.w.Validate(ctx, "wip", ValidateRequest{YAML: ptr(emailPipeline)}).Draft)
+
+	// A draft saved without a layout of its own is marked too, and has no other layout content.
+	bare, err := k.w.SavePipeline(ctx, "bare", SavePipelineRequest{YAML: &wip, Draft: true})
+	require.NoError(t, err)
+	assert.True(t, bare.Draft)
+	assert.Nil(t, bare.Layout.Extensions)
+	assert.Empty(t, bare.Layout.Nodes)
+	assert.Equal(t, []string{"bare", "wip"}, Drafts(k.dir))
+
+	// A layout neither unmakes a draft nor makes one.
+	require.NoError(t, k.w.SaveLayout(ctx, "wip", Layout{Nodes: map[string]map[string]any{"mask": {"x": 5, "y": 6}}}))
+	assert.True(t, k.w.IsDraft(ctx, "wip"))
+	require.NoError(t, k.w.SaveLayout(ctx, "bare", Layout{Extensions: map[string]any{layoutDraftKey: false}}))
+	assert.True(t, k.w.IsDraft(ctx, "bare"))
+
+	// A save that validates clears the mark and keeps the stored layout.
+	fixed, err := k.w.SavePipeline(ctx, "wip", SavePipelineRequest{YAML: ptr(emailPipeline), Draft: true})
+	require.NoError(t, err)
+	assert.False(t, fixed.Draft)
+	assert.True(t, fixed.Validation.OK)
+	assert.Empty(t, fixed.Validation.Warnings)
+	assert.Contains(t, fixed.Layout.Nodes, "mask")
+	assert.False(t, k.w.IsDraft(ctx, "wip"))
+	require.NoError(t, k.w.SaveLayout(ctx, "wip", Layout{Extensions: map[string]any{layoutDraftKey: true}}))
+	assert.False(t, k.w.IsDraft(ctx, "wip"))
+	assert.Equal(t, []string{"bare"}, Drafts(k.dir))
+
+	// A layout file that cannot be read is no mark.
+	require.NoError(t, os.Remove(filepath.Join(k.dir, "pipelines", "bare", "pipeline.layout.yaml")))
+	require.NoError(t, os.Mkdir(filepath.Join(k.dir, "pipelines", "bare", "pipeline.layout.yaml"), 0o755))
+	assert.Empty(t, Drafts(k.dir))
 }

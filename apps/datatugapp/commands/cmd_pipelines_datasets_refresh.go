@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipelinesDatasetsRefreshCommand is `datatug pipelines datasets refresh <name>`.
+// pipelinesDatasetsRefreshCommand is `datatug pipeline dataset refresh <name>`.
 func pipelinesDatasetsRefreshCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "refresh <name>", Short: "Refresh a pipeline dataset by running the pipeline that writes it",
 		Long: `Runs the pipeline that wrote the dataset. Every dataset that pipeline writes is

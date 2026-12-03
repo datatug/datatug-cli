@@ -9,7 +9,7 @@ import (
 
 const pipesSourceFlag = "source"
 
-// pipesListCommand is `datatug pipes list`.
+// pipesListCommand is `datatug pipe list`.
 func pipesListCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "list", Short: "List the pipes a pipeline of the project can use", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		source, _ := cmd.Flags().GetString(pipesSourceFlag)

@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipesImportCommand is `datatug pipes import <publisher>/<name>[@range]`.
+// pipesImportCommand is `datatug pipe import <publisher>/<name>[@range]`.
 func pipesImportCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "import <publisher>/<name>[@range]", Short: "Copy a registry pipe into the project's pipes/ folder and pin it in openflange.lock.yaml",
 		Long: `Fetches the pipe, copies its files into pipes/<id>/ and records in the project's

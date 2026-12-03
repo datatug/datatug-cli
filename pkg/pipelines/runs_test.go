@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -91,10 +92,56 @@ func TestFailingNodeLeavesPartialOutput(t *testing.T) {
 	assert.True(t, rows.Complete)
 }
 
+// A run that fails midway says which items it had delivered before: a prefix
+// of what the failing node would have produced, in order, counted exactly,
+// and never an item at or after the one that failed.
+func TestFailedRunReportsExactlyTheItemsItDelivered(t *testing.T) {
+	const total, limit = 50000, 5
+	k := newKit(t, Options{})
+	k.save("halfway", fmt.Sprintf(`spec: openflange.org/pipeline/v0.1
+nodes:
+  double:
+    pipe: std:map
+    inputs: {in: {from: inputs.numbers}}
+    parameters: {expr: '(item * 2) // (1 if item < %d else 0)'}
+outputs:
+  doubled: {from: double.outputs.out}
+`, total))
+	numbers := make([]json.RawMessage, 0, total)
+	for n := 1; n <= total; n++ {
+		numbers = append(numbers, json.RawMessage(strconv.Itoa(n)))
+	}
+	run, status := k.run("halfway", RunRequest{Inputs: map[string][]json.RawMessage{"numbers": numbers}, PreviewLimit: limit})
+	require.Equal(t, StateFailed, status.State)
+	require.NotNil(t, status.Error)
+	assert.Equal(t, "double", status.Error.Node)
+	assert.True(t, status.PartialOutput, "items left the pipeline before it failed")
+	delivered, err := run.Preview("", DirectionOutputs, "doubled")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"2", "4", "6", "8", "10"}, strs(delivered), "the first items, in order")
+	assert.Positive(t, delivered.Records)
+	assert.Less(t, delivered.Records, int64(total), "the item that failed and those after it were not delivered")
+	assert.Equal(t, status.Outputs["doubled"].Records, delivered.Records, "the status and the preview count the same items")
+	assert.True(t, delivered.Truncated)
+	assert.True(t, delivered.Complete, "the run has ended: the preview will not grow")
+	for _, node := range status.Nodes {
+		if node.ID == "double" {
+			assert.Equal(t, delivered.Records, node.RecordsOut, "what the node produced is what was delivered")
+			assert.Less(t, node.RecordsOut, int64(total))
+		}
+	}
+}
+
 func TestStartRefusesWhatDoesNotValidate(t *testing.T) {
 	k := newKit(t, Options{})
 	k.save("wip", "spec: openflange.org/pipeline/v0.1\nnodes:\n  mask:\n    pipe: ../../pipes/mask-email\n")
 	_, err := k.m.Start(ctx, k.w, "wip", RunRequest{}, StartOptions{})
+	require.Error(t, err)
+	assert.True(t, errs.Flatten(err, errs.Runtime).Has(errs.Unsupported))
+	assert.Contains(t, err.Error(), "pipelines/wip is a draft: it does not run")
+	// A file edited by hand carries no mark: it is refused for what is wrong with it.
+	require.NoError(t, os.Remove(filepath.Join(k.dir, "pipelines", "wip", "pipeline.layout.yaml")))
+	_, err = k.m.Start(ctx, k.w, "wip", RunRequest{}, StartOptions{})
 	require.Error(t, err)
 	assert.True(t, errs.Flatten(err, errs.Runtime).Has(errs.Unconnected))
 	_, err = k.m.Start(ctx, k.w, "nope", RunRequest{}, StartOptions{})
@@ -200,7 +247,7 @@ func TestNestedPipelineNodesAreReported(t *testing.T) {
 func TestRunStateOfARunThatProducedNoReport(t *testing.T) {
 	k := newKit(t, Options{})
 	k.save("emails", emailPipeline)
-	c, err := k.w.compile(ctx, "emails", nil, nil, nil, false, nil, false)
+	c, err := k.w.compile(ctx, "emails", nil, nil, nil, false, nil, false, false)
 	require.NoError(t, err)
 	run := &Run{id: "run-x", plan: c.plan, info: &runInfo{}, limit: 3, done: make(chan struct{}), changed: make(chan struct{}),
 		started: time.Now(), snapshot: map[string]runner.NodeProgress{}, captures: map[runner.TapPoint]*capture{}, nodeLogs: map[string]int{},

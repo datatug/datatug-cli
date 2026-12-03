@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipesTestCommand is `datatug pipes test [id]`.
+// pipesTestCommand is `datatug pipe test [id]`.
 func pipesTestCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "test [id]", Short: "Run the portable tests of project pipes (tests/*.test.yaml)",
 		Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {

@@ -2,6 +2,7 @@ package commands
 
 import (
 	"errors"
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"os"
 	"path/filepath"
 	"strings"
@@ -84,6 +85,7 @@ func TestCov100eReadServeFlags_EachFlagMissing(t *testing.T) {
 		{serveAllowWritesFlag, func(c *cobra.Command) { c.Flags().Bool(serveAllowWritesFlag, false, "") }},
 		{serveAllowOpaqueSQLFlag, func(c *cobra.Command) { c.Flags().Bool(serveAllowOpaqueSQLFlag, false, "") }},
 		{serveAllowLiveConnsFlag, func(c *cobra.Command) { c.Flags().Bool(serveAllowLiveConnsFlag, false, "") }},
+		{pipeallow.FlagName, func(c *cobra.Command) { c.Flags().StringArray(pipeallow.FlagName, nil, "") }},
 		{serveHTTPOfflineFlag, func(c *cobra.Command) { c.Flags().Bool(serveHTTPOfflineFlag, false, "") }},
 		{serveExecTimeoutFlag, func(c *cobra.Command) { c.Flags().Duration(serveExecTimeoutFlag, 0, "") }},
 		{serveEvidenceDirFlag, func(c *cobra.Command) { c.Flags().String(serveEvidenceDirFlag, "", "") }},

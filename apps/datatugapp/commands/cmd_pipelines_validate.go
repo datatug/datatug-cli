@@ -78,7 +78,7 @@ func writePipelinePlan(w io.Writer, raw json.RawMessage) {
 	}
 }
 
-// pipelinesValidateCommand is `datatug pipelines validate <id>`.
+// pipelinesValidateCommand is `datatug pipeline validate <id>`.
 func pipelinesValidateCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "validate <id>", Short: "Validate a pipeline without running it; --plan shows what would run where",
 		Long: `Checks the whole pipeline: every reference, connection, parameter, media type

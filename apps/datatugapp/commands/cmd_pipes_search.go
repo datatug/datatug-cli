@@ -8,7 +8,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipesSearchCommand is `datatug pipes search [text]`.
+// pipesSearchCommand is `datatug pipe search [text]`.
 func pipesSearchCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "search [text]", Short: "Search the OpenFlange registry for pipes",
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -42,7 +42,7 @@ func pipesSearchCommand() *cobra.Command {
 				_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", pipe.ID, pipe.Latest, strings.Join(pipe.Languages, ","), description)
 			}
 			_ = table.Flush()
-			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "import one with: datatug pipes import <id>\n")
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "import one with: datatug pipe import <id>\n")
 			return nil
 		}}
 	addPipelinesFlags(cmd)

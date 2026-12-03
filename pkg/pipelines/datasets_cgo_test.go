@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
+	"github.com/openflange/openflange-go/adapter"
 	"github.com/openflange/openflange-go/errs"
+	"github.com/openflange/openflange-go/stream"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -72,14 +74,6 @@ outputs:
   ranked: {from: ranked.outputs.records}
   first: {from: first.outputs.records}
 `
-
-func rawItems(items ...string) []json.RawMessage {
-	out := make([]json.RawMessage, 0, len(items))
-	for _, item := range items {
-		out = append(out, json.RawMessage(item))
-	}
-	return out
-}
 
 func TestDatasetsAreMaterialisedJoinedAndRefreshed(t *testing.T) {
 	k := newKit(t, Options{})
@@ -241,7 +235,7 @@ nodes:
 	k.save("missing", "spec: openflange.org/pipeline/v0.1\nnodes:\n  read:\n    pipe: builtin:datatug/dataset-source\n    parameters: {name: nope}\noutputs:\n  rows: {from: read.outputs.records}\n")
 	_, status = k.run("missing", RunRequest{})
 	assert.Equal(t, StateFailed, status.State)
-	assert.Contains(t, status.Error.Hint, "datatug pipelines datasets refresh nope")
+	assert.Contains(t, status.Error.Hint, "datatug pipeline dataset refresh nope")
 
 	// A sink over a store that is too small.
 	small, err := pipedatasets.Open(t.TempDir(), "small")
@@ -250,4 +244,92 @@ nodes:
 	k.open(Options{Queries: k.w.opts.Queries, Datasets: small})
 	_, status = k.run("orders", RunRequest{Inputs: map[string][]json.RawMessage{"orders": rawItems(`{"customer":123456}`)}})
 	assert.Equal(t, "E_RESOURCE", status.Error.Code)
+}
+
+// A dataset holds what its writer was allowed to read: another session does
+// not get its rows, the owner of the project does.
+func TestDatasetRowsAreReadOnlyUnderTheSessionThatWroteThem(t *testing.T) {
+	alice := Access{Principal: "alice", Context: "ctx-alice"}
+	k := newKit(t, Options{Access: alice})
+	store, queries := k.w.opts.Datasets, k.w.opts.Queries
+	k.save("orders", orders)
+	k.save("read", "spec: openflange.org/pipeline/v0.1\nnodes:\n  read:\n    pipe: builtin:datatug/dataset-source\n    parameters: {name: customer-orders}\noutputs:\n  rows: {from: read.outputs.records}\n")
+	k.save("join", "spec: openflange.org/pipeline/v0.1\nnodes:\n  read:\n    pipe: builtin:datatug/dataset-source\n    parameters: {datasets: [customer-orders, nope], sql: 'select count(*) as n from customer_orders'}\noutputs:\n  rows: {from: read.outputs.records}\n")
+	input := RunRequest{Inputs: map[string][]json.RawMessage{"orders": rawItems(`{"customer":1,"total":5}`)}}
+	_, status := k.run("orders", input)
+	require.Equal(t, StateCompleted, status.State, "%+v", status.Error)
+
+	written, err := k.w.Dataset(ctx, "customer-orders")
+	require.NoError(t, err)
+	assert.Equal(t, &pipedatasets.WrittenBy{Principal: "alice", Context: "ctx-alice"}, written.WrittenBy)
+	assert.True(t, written.Readable)
+	assert.Empty(t, written.Unreadable)
+	_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
+	require.NoError(t, err)
+
+	// Another principal, other policies, or no session at all: no rows.
+	for _, other := range []Access{{Principal: "bob", Context: "ctx-bob"}, {Principal: "alice", Context: "ctx-alice-narrower"}, {Principal: "nobody"}} {
+		k.open(Options{Queries: queries, Datasets: store, Access: other})
+		seen, err := k.w.Dataset(ctx, "customer-orders")
+		require.NoError(t, err, "what exists and who wrote it stays visible")
+		assert.False(t, seen.Readable)
+		assert.Contains(t, seen.Unreadable, "written under another principal or other policies")
+		assert.Equal(t, "alice", seen.WrittenBy.Principal)
+		_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
+		require.Error(t, err)
+		assert.Equal(t, errs.Permission, errs.CodeOf(err))
+		for _, pipeline := range []string{"read", "join"} {
+			run, status := k.run(pipeline, RunRequest{})
+			require.Equal(t, StateFailed, status.State, pipeline)
+			assert.Equal(t, "E_PERMISSION", status.Error.Code)
+			assert.Equal(t, "read", status.Error.Node)
+			assert.Contains(t, status.Error.Hint, "refresh the dataset")
+			preview, err := run.Preview("", DirectionOutputs, "rows")
+			require.NoError(t, err)
+			assert.Empty(t, preview.Items, "not one row left the store")
+		}
+	}
+
+	// The owner of the project reads every dataset; what the owner writes
+	// without a session context is the owner's alone.
+	k.open(Options{Queries: queries, Datasets: store, Access: Access{Operator: true}})
+	_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
+	require.NoError(t, err)
+	_, status = k.run("read", RunRequest{})
+	require.Equal(t, StateCompleted, status.State, "%+v", status.Error)
+	_, status = k.run("orders", input)
+	require.Equal(t, StateCompleted, status.State)
+	k.open(Options{Queries: queries, Datasets: store, Access: alice})
+	unrecorded, err := k.w.Dataset(ctx, "customer-orders")
+	require.NoError(t, err)
+	assert.Nil(t, unrecorded.WrittenBy)
+	assert.Contains(t, unrecorded.Unreadable, "does not record the session that wrote it")
+	_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
+	assert.Equal(t, errs.Permission, errs.CodeOf(err))
+
+	// Writing it again under this session makes it this session's.
+	_, status = k.run("orders", input)
+	require.Equal(t, StateCompleted, status.State)
+	_, err = k.w.DatasetPreview(ctx, "customer-orders", 1)
+	require.NoError(t, err)
+}
+
+// A dataset sink stops on an input that fails, and a store that cannot be
+// listed or read is reported as it failed.
+func TestDatasetStoreFailuresAreReported(t *testing.T) {
+	k := newKit(t, Options{})
+	in := adapter.NewIO("store", map[string][]stream.Reader{"records": {failingReader{}}}, nil)
+	assert.ErrorIs(t, k.w.runDataset(ctx, &adapter.Node{ID: "store", Params: adapter.Params{"name": "customer-orders"}}, in), errStore)
+
+	k.save("orders", orders)
+	_, status := k.run("orders", RunRequest{Inputs: map[string][]json.RawMessage{"orders": rawItems(`{"customer":1}`)}})
+	require.Equal(t, StateCompleted, status.State)
+	dir := k.w.opts.Datasets.Dir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "customer-orders.duckdb"), []byte("not a database"), 0o600))
+	_, err := k.w.DatasetPreview(ctx, "customer-orders", 10)
+	assert.Error(t, err, "rows that cannot be read")
+	require.NoError(t, os.RemoveAll(dir))
+	require.NoError(t, os.WriteFile(dir, []byte("a file where the folder was"), 0o600))
+	_, err = k.w.Datasets(ctx)
+	assert.Error(t, err)
 }

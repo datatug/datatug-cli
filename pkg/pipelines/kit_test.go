@@ -2,6 +2,7 @@ package pipelines
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -83,6 +84,9 @@ func newKit(t *testing.T, o Options) *kit {
 		require.NoError(t, err)
 		o.Datasets = store
 	}
+	if o.Access == (Access{}) {
+		o.Access = Access{Operator: true}
+	}
 	if o.CacheDir == "" {
 		o.CacheDir = t.TempDir()
 	}
@@ -100,7 +104,7 @@ func (k *kit) open(o Options) {
 
 func (k *kit) save(id, yamlText string) *Pipeline {
 	k.t.Helper()
-	p, err := k.w.SavePipeline(context.Background(), id, SavePipelineRequest{YAML: &yamlText})
+	p, err := k.w.SavePipeline(context.Background(), id, SavePipelineRequest{YAML: &yamlText, Draft: true})
 	require.NoError(k.t, err)
 	return p
 }
@@ -122,6 +126,15 @@ func strs(p *Preview) []string {
 	out := make([]string, 0, len(p.Items))
 	for _, item := range p.Items {
 		out = append(out, string(item))
+	}
+	return out
+}
+
+// rawItems is a list of JSON items for an input of a run.
+func rawItems(items ...string) []json.RawMessage {
+	out := make([]json.RawMessage, 0, len(items))
+	for _, item := range items {
+		out = append(out, json.RawMessage(item))
 	}
 	return out
 }

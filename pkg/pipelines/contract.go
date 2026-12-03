@@ -23,6 +23,9 @@ const (
 	SeverityWarning = "warning"
 )
 
+// CodeDraft is the code of the warning a stored draft carries.
+const CodeDraft = "W_DRAFT"
+
 // Problem is one validation or run-time finding: an OpenFlange error code
 // (E_* / W_*), a message, and where it is.
 type Problem struct {
@@ -113,6 +116,20 @@ type PipeContract struct {
 	// Supported is false when this host cannot run the pipe; Unsupported says why.
 	Supported   bool   `json:"supported"`
 	Unsupported string `json:"unsupported,omitempty"`
+	// Runtime is what the operator's allow-list names: the language of a
+	// script (`python`, `r`, `node`), else the implementation type.
+	Runtime string `json:"runtime"`
+	// Runnable is whether a run started on this host may use the pipe: it is
+	// supported and, where the host keeps an allow-list of pipes, it needs no
+	// permission or is on the list. NotRunnable is the reason when it is
+	// not; AllowWith is the flag of `datatug serve` that would allow it.
+	Runnable    bool   `json:"runnable"`
+	NotRunnable string `json:"notRunnable,omitempty"`
+	AllowWith   string `json:"allowWith,omitempty"`
+	// Batch is the batch mode the manifest declares, read-only: the
+	// implementation gets its input in slices of at most maxItems items held
+	// back for at most maxWaitMs milliseconds.
+	Batch *BatchContract `json:"batch,omitempty"`
 	// Files are the pipe's files (project pipes), relative to its folder.
 	Files []string `json:"files,omitempty"`
 	// Documentation is the Markdown body of the manifest (single-pipe answers).
@@ -121,6 +138,23 @@ type PipeContract struct {
 	Imported *ImportedPipe `json:"imported,omitempty"`
 	// Problems are the findings of a project pipe whose manifest is not valid.
 	Problems []Problem `json:"problems,omitempty"`
+}
+
+// BatchContract is the `batch` of a pipe manifest.
+type BatchContract struct {
+	MaxItems  int    `json:"maxItems"`
+	MaxWaitMs int    `json:"maxWaitMs"`
+	Delivery  string `json:"delivery,omitempty"`
+}
+
+// AllowedPipes is one entry of the operator's allow-list in force for a
+// project: the entry in the syntax of the flag, where it was given (the flag,
+// or a settings file and line) and its scope (`all` for every served
+// project, `project` for this project's folder only).
+type AllowedPipes struct {
+	Entry  string `json:"entry"`
+	Source string `json:"source,omitempty"`
+	Scope  string `json:"scope,omitempty"`
 }
 
 // ImportedPipe is the lockfile pin of a project pipe that came from the registry.
@@ -160,6 +194,13 @@ type Library struct {
 	References map[string]bool `json:"references"`
 	// Registry is the location of the registry index that search uses.
 	Registry string `json:"registry"`
+	// AllowPipes is the operator's allow-list in force for this project, on a
+	// host that keeps one (the server); absent on a host where the person who
+	// runs a pipeline grants permissions themselves (the command line).
+	AllowPipes []AllowedPipes `json:"allowPipes,omitempty"`
+	// AllowPipesEnforced is true on a host that keeps an allow-list, also
+	// when the list is empty.
+	AllowPipesEnforced bool `json:"allowPipesEnforced"`
 }
 
 // PipelineSummary is a pipeline in a listing.
@@ -169,6 +210,9 @@ type PipelineSummary struct {
 	Description string `json:"description,omitempty"`
 	HasManifest bool   `json:"hasManifest"`
 	HasLayout   bool   `json:"hasLayout"`
+	// Draft is true for a pipeline stored as work in progress: it did not
+	// validate when it was saved and does not run.
+	Draft bool `json:"draft"`
 	// Nodes is the number of nodes; -1 when the file cannot be parsed.
 	Nodes int `json:"nodes"`
 	// Hash is the digest of the pipeline definition (see Pipeline.Hash).
@@ -240,6 +284,9 @@ type Pipeline struct {
 	// can be made conditional on it, and a pipeline dataset is stale when its
 	// pipeline no longer has the hash it was written under.
 	Hash string `json:"hash"`
+	// Draft is true for a pipeline stored as work in progress: it did not
+	// validate when it was saved and does not run.
+	Draft bool `json:"draft"`
 	// Validation is the result of validating the stored pipeline.
 	Validation *Validation `json:"validation,omitempty"`
 }
@@ -250,6 +297,9 @@ type Validation struct {
 	OK       bool      `json:"ok"`
 	Errors   []Problem `json:"errors"`
 	Warnings []Problem `json:"warnings"`
+	// Draft is true when the stored pipeline is marked as a draft; the
+	// warnings then say so (`W_DRAFT`).
+	Draft bool `json:"draft,omitempty"`
 	// Plan is the execution plan of the OpenFlange Pipeline specification
 	// (section 6.5): nodes with their adapter, location, enabled ports,
 	// resolved parameters and grants, edges with media types, and the
@@ -269,10 +319,11 @@ type SavePipelineRequest struct {
 	// IfHash, when given, must be the stored pipeline's hash ("" for a
 	// pipeline that must not exist yet); otherwise the save is refused.
 	IfHash *string `json:"ifHash,omitempty"`
-	// Strict refuses a pipeline that has validation errors. Without it only a
-	// pipeline that cannot be read back is refused, so that work in progress
-	// (an unconnected port, say) can be saved.
-	Strict bool `json:"strict,omitempty"`
+	// Draft keeps work in progress: a pipeline that does not validate is
+	// refused unless Draft is set, and is then stored marked as a draft. A
+	// draft is listed and read as one and does not run until it is saved
+	// again and validates.
+	Draft bool `json:"draft,omitempty"`
 }
 
 // ValidateRequest validates the stored pipeline, or a draft that is not saved.
@@ -286,6 +337,9 @@ type ValidateRequest struct {
 	Grants     []string       `json:"grants,omitempty"`
 	// CoerceParameters parses string values as the command line does.
 	CoerceParameters bool `json:"-"`
+	// forSave validates what a save stores: the permissions of its pipes are
+	// not asked for, they are checked when the pipeline runs.
+	forSave bool
 }
 
 // RunRequest starts a run.
@@ -464,6 +518,11 @@ type Dataset struct {
 	Freshness pipedatasets.Freshness `json:"freshness"`
 	// Table is the SQL name of the dataset in `builtin:datatug/dataset-source`.
 	Table string `json:"table"`
+	// Readable is whether this session reads the rows of the dataset: it
+	// wrote it under the same principal and policies, or it is the local
+	// owner of the project. Unreadable is the reason when it does not.
+	Readable   bool   `json:"readable"`
+	Unreadable string `json:"unreadable,omitempty"`
 }
 
 // DatasetPreview is the first rows of a pipeline dataset.

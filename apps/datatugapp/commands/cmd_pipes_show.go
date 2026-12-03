@@ -9,10 +9,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipesShowCommand is `datatug pipes show <ref>`.
+// pipesShowCommand is `datatug pipe show <ref>`.
 func pipesShowCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "show <ref>", Short: "Show the contract of one pipe: ports, parameters, where it runs",
-		Example: "  datatug pipes show std:filter\n  datatug pipes show builtin:datatug/query\n  datatug pipes show mask-email",
+		Example: "  datatug pipe show std:filter\n  datatug pipe show builtin:datatug/query\n  datatug pipe show mask-email",
 		Args:    cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 			workspace, err := openPipelinesWorkspace(cmd)
 			if err != nil {

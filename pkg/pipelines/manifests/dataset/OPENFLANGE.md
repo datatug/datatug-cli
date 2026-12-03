@@ -28,7 +28,7 @@ file with the table `data`, kept outside every Git repository, below
 `~/.datatug/pipeline-datasets/<project>/`.
 
 - A pipeline dataset is an explicit snapshot, not a proxy: it changes only
-  when a run writes it again (`datatug pipelines datasets refresh`).
+  when a run writes it again (`datatug pipeline dataset refresh`).
 - The snapshot is replaced only when the run delivered the whole stream. A
   run that fails or is cancelled leaves the previous snapshot as it was.
 - One writer at a time: a second run that writes the same dataset fails with

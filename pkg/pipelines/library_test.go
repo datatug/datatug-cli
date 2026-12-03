@@ -88,7 +88,7 @@ func TestRegistrySearch(t *testing.T) {
 
 func TestImportPinsARegistryPipeInTheProject(t *testing.T) {
 	index := registryFixture(t)
-	k := newKit(t, Options{Registry: index, allowInsecureGit: true})
+	k := newKit(t, Options{Registry: index, AllowLocalGit: true})
 	_, err := k.w.Import(ctx, ImportRequest{Reference: "not a ref"})
 	assert.Equal(t, errs.Ref, errs.CodeOf(err))
 	_, err = k.w.Import(ctx, ImportRequest{Reference: "acme/unknown"})
@@ -119,7 +119,7 @@ func TestImportPinsARegistryPipeInTheProject(t *testing.T) {
 	assert.NoDirExists(t, filepath.Join(k.dir, ".openflange"), "the cache is outside the project")
 
 	// A fresh workspace reads the pin back; a replacing import moves it.
-	k.open(Options{Registry: index, allowInsecureGit: true, Queries: k.w.opts.Queries})
+	k.open(Options{Registry: index, AllowLocalGit: true, Queries: k.w.opts.Queries})
 	again, err := k.w.Import(ctx, ImportRequest{Reference: "acme/lowercase", As: "masker", Replace: true})
 	require.NoError(t, err)
 	assert.Equal(t, "acme/lowercase", again.Pipe.Imported.Reference)
@@ -136,7 +136,7 @@ func TestImportPinsARegistryPipeInTheProject(t *testing.T) {
 	original, err := os.ReadFile(manifestPath)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(manifestPath, []byte(strings.Replace(string(original), "text.lower()", "text.upper()", 1)), 0o600))
-	k.open(Options{Registry: index, allowInsecureGit: true})
+	k.open(Options{Registry: index, AllowLocalGit: true})
 	tampered := k.w.Validate(ctx, "uses", ValidateRequest{})
 	require.False(t, tampered.OK)
 	require.Len(t, tampered.Errors, 1)

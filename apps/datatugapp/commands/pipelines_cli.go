@@ -11,8 +11,10 @@ import (
 	"strings"
 	"text/tabwriter"
 
+	"github.com/datatug/datatug-cli/pkg/accesspolicies"
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
 	"github.com/datatug/datatug-cli/pkg/pipelines"
+	"github.com/datatug/datatug-cli/pkg/secureread"
 	"github.com/datatug/datatug-core/pkg/datatug"
 	"github.com/openflange/openflange-go/errs"
 	"github.com/spf13/cobra"
@@ -33,6 +35,14 @@ const (
 
 // pipelineDatasetsStore opens the pipeline datasets of a project; a seam for tests.
 var pipelineDatasetsStore = pipedatasets.OpenDefault
+
+// Seams for tests: whether this build keeps pipeline datasets, and whether a
+// registry pipe may come from a file:// repository of this machine (the
+// fixture registry of the tests; never a flag).
+var (
+	pipelineDatasetsAvailable = pipedatasets.Available
+	pipelinesAllowLocalGit    = false
+)
 
 // writerIsTerminal is whether w is an interactive terminal; a seam for tests.
 var writerIsTerminal = func(w io.Writer) bool {
@@ -77,7 +87,7 @@ func openPipelinesWorkspace(cmd *cobra.Command) (*pipelines.Workspace, error) {
 	if err != nil {
 		return nil, Exit(err.Error(), exitCodeUsage)
 	}
-	options := pipelines.Options{Env: os.LookupEnv}
+	options := pipelines.Options{Env: os.LookupEnv, AllowLocalGit: pipelinesAllowLocalGit}
 	if flag := cmd.Flags().Lookup(pipelinesRegistryFlag); flag != nil {
 		options.Registry = flag.Value.String()
 		options.Offline, _ = cmd.Flags().GetBool(pipelinesOfflineFlag)
@@ -91,7 +101,8 @@ func openPipelinesWorkspace(cmd *cobra.Command) (*pipelines.Workspace, error) {
 		runner.base.allowOpaqueSQL, _ = cmd.Flags().GetBool(serveAllowOpaqueSQLFlag)
 	}
 	options.Queries = runner
-	if !pipedatasets.Available() {
+	options.Access = pipelinesAccess(projectDir, runner.base)
+	if !pipelineDatasetsAvailable() {
 		options.DatasetsUnavailable = pipedatasets.ErrRequiresCGO.Error()
 	} else if store, storeErr := pipelineDatasetsStore(projectID, projectDir); storeErr != nil {
 		options.DatasetsUnavailable = storeErr.Error()
@@ -103,6 +114,23 @@ func openPipelinesWorkspace(cmd *cobra.Command) (*pipelines.Workspace, error) {
 		return nil, Exit(err.Error(), exitCodeUsage)
 	}
 	return workspace, nil
+}
+
+// pipelinesAccess is the session of the command as far as pipeline datasets
+// go: the principal and policies `query run` would read under with the same
+// flags. A session that cannot be resolved reads no rows of a dataset; the
+// query path reports why when a node runs.
+func pipelinesAccess(projectDir string, o queryOptions) pipelines.Access {
+	session, err := resolveServeSession(projectDir, serveFlags{projectDir: projectDir, as: o.as, roles: o.roles, groups: o.groups})
+	if err != nil {
+		return pipelines.Access{}
+	}
+	access := pipelines.Access{Operator: session.LocalProjectOwner,
+		Context: accesspolicies.Fingerprint(session.Policies, session.DatabaseProfile.PolicyFreeReads(), session.Principal)}
+	if session.Principal != nil && session.Principal.ID != nil {
+		access.Principal = fmt.Sprint(session.Principal.ID)
+	}
+	return access
 }
 
 // cliQueryRunner runs the queries of `builtin:datatug/query` through the
@@ -144,11 +172,16 @@ func (r *cliQueryRunner) RunQuery(ctx context.Context, req pipelines.QueryReques
 	if err != nil {
 		return pipelines.QueryResult{}, pipelineQueryError(err)
 	}
-	if result.AnonymousRecordset != nil {
-		return pipelines.QueryResult{}, errs.New(errs.Unsupported, "the query returns a keyless recordset, which a pipeline cannot read yet").
-			WithHint("give every column of the query a distinct name")
+	return emitQueryResult(prepared, result, &notes, emit)
+}
+
+// emitQueryResult hands the rows of a query to a node, in chunks, and says
+// where they came from and which policies limited them.
+func emitQueryResult(prepared *preparedSavedQuery, result secureread.Result, notes *bytes.Buffer, emit func([]string, []map[string]any) error) (pipelines.QueryResult, error) {
+	if err := refuseKeyless(result); err != nil {
+		return pipelines.QueryResult{}, err
 	}
-	writeSavedQueryLimitations(&notes, result.Limitations)
+	writeSavedQueryLimitations(notes, result.Limitations)
 	out := pipelines.QueryResult{QueryID: prepared.canonicalID, Environment: prepared.source.Environment, Connection: prepared.source.Catalog}
 	for _, line := range strings.Split(strings.TrimSpace(notes.String()), "\n") {
 		if line != "" {
@@ -170,6 +203,16 @@ func (r *cliQueryRunner) RunQuery(ctx context.Context, req pipelines.QueryReques
 		}
 	}
 	return out, nil
+}
+
+// refuseKeyless refuses a result whose rows have no column names (an
+// ordinal recordset of ClickHouse, say): a node emits records keyed by name.
+func refuseKeyless(result secureread.Result) error {
+	if result.AnonymousRecordset != nil {
+		return errs.New(errs.Unsupported, "the query returns a keyless recordset, which a pipeline cannot read yet").
+			WithHint("give every column of the query a distinct name")
+	}
+	return nil
 }
 
 // pipelineQueryError gives a failure of the query path its OpenFlange code.
@@ -266,8 +309,11 @@ func pipelinesFailure(cmd *cobra.Command, err error) error {
 		return err
 	}
 	code := exitCodePipelineFailed
-	if pipelines.IsNotFound(err) || errs.CodeOf(err) == errs.Param {
+	switch {
+	case pipelines.IsNotFound(err) || errs.CodeOf(err) == errs.Param:
 		code = exitCodeUsage
+	case errs.CodeOf(err) == errs.Permission:
+		code = exitCodeAccessDenied
 	}
 	problems := pipelines.Problems(err)
 	if len(problems) == 0 {

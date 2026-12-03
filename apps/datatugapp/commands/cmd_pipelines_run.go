@@ -21,7 +21,7 @@ const (
 // pipelineRuns keeps the runs of this process.
 var pipelineRuns = pipelines.NewManager()
 
-// pipelinesRunCommand is `datatug pipelines run <id>`.
+// pipelinesRunCommand is `datatug pipeline run <id>`.
 func pipelinesRunCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "run <id>", Short: "Run a pipeline: queries in, transformed records and pipeline datasets out",
 		Long: `Validates the pipeline, then runs it. Query nodes read through the project's
@@ -33,9 +33,9 @@ summary go to stderr. Ctrl-C stops the run cleanly; a pipeline dataset is
 replaced only by a run that delivered all of it.
 
 Exit codes: 0 completed, 1 failed or not valid, 2 usage, 130 interrupted.`,
-		Example: `  datatug pipelines run customer-emails
-  datatug pipelines run customer-emails --param since=2026-01-01 --output masked=masked.ndjson
-  datatug pipelines run enrich --input people=people.ndjson --grant network=api.example.com:443 --json`,
+		Example: `  datatug pipeline run customer-emails
+  datatug pipeline run customer-emails --param since=2026-01-01 --output masked=masked.ndjson
+  datatug pipeline run enrich --input people=people.ndjson --grant network=api.example.com:443 --json`,
 		Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 			workspace, err := openPipelinesWorkspace(cmd)
 			if err != nil {
@@ -60,7 +60,7 @@ Exit codes: 0 completed, 1 failed or not valid, 2 usage, 130 interrupted.`,
 				if !ok {
 					return Exit(fmt.Sprintf("--%s takes name=path, not %q", pipelinesInputFlag, pair), exitCodeUsage)
 				}
-				var reader io.Reader = cmd.InOrStdin()
+				reader := cmd.InOrStdin()
 				if path != "-" {
 					file, err := os.Open(path)
 					if err != nil {
@@ -76,7 +76,7 @@ Exit codes: 0 completed, 1 failed or not valid, 2 usage, 130 interrupted.`,
 				if !ok {
 					return Exit(fmt.Sprintf("--%s takes name=path, not %q", pipelinesOutputFlag, pair), exitCodeUsage)
 				}
-				var writer io.Writer = cmd.OutOrStdout()
+				writer := cmd.OutOrStdout()
 				if path != "-" {
 					file, err := os.Create(path)
 					if err != nil {

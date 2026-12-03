@@ -10,6 +10,7 @@ import (
 
 	"github.com/datatug/datatug-cli/pkg/accesspolicies"
 	"github.com/datatug/datatug-cli/pkg/incidentstore"
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"github.com/datatug/datatug-cli/pkg/secureread"
 	"github.com/datatug/datatug-core/pkg/datatug"
 	"github.com/datatug/datatug-core/pkg/dtconfig"
@@ -63,6 +64,11 @@ type Capabilities struct {
 	// without it. It is off by default: such a connection is made under the identity of the
 	// person who runs the server.
 	AllowLiveConnections bool
+	// AllowPipes is the operator's allow-list of pipes that may run with the
+	// permissions they declare in a pipeline run started over HTTP: `datatug
+	// serve --allow-pipes` and `server.allowPipes` of the operator's settings
+	// file. Empty by default: such a pipe then does not run.
+	AllowPipes pipeallow.Config
 	// HTTPOffline is `datatug serve --http-offline` (Phase 1 Task 14, item
 	// 7): when true, every HTTP-typed saved query's LIVE fetch fails as
 	// SOURCE_UNAVAILABLE without ever touching the network (see

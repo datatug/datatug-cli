@@ -7,7 +7,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipesValidateCommand is `datatug pipes validate [id...]`.
+// pipesValidateCommand is `datatug pipe validate [id...]`.
 func pipesValidateCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "validate [id...]", Short: "Validate project pipes: manifest, implementation and, for a composite, its graph",
 		Long: "Validates the named pipes of the project's pipes/ folder, or all of them. Every problem\nis reported with its code, location and a hint; the exit code is 1 when a pipe is not valid.",

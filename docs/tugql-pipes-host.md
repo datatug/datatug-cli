@@ -25,7 +25,7 @@ extension is merged and released. Names of the draft may change; the mapping sho
   below a filter or reused across rows.
 
 References are those of pipelines: `std:<name>` and project pipes by id (`pipes/<id>`). Registry
-references are not resolved from a query: a pipe is imported first (`datatug pipes import`), which
+references are not resolved from a query: a pipe is imported first (`datatug pipe import`), which
 pins it.
 
 ## Runner: one column in, one column out

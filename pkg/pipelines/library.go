@@ -82,7 +82,7 @@ func (w *Workspace) Import(ctx context.Context, req ImportRequest) (*ImportResul
 		if err != nil || strings.HasPrefix(rel, "..") {
 			return nil, errs.New(errs.Path, "the pipe %s uses a file outside its own folder; it cannot be imported", req.Reference)
 		}
-		data, err := os.ReadFile(file)
+		data, err := osReadFile(file)
 		if err != nil {
 			return nil, errs.New(errs.Runtime, "the fetched pipe %s is not readable", req.Reference)
 		}
@@ -94,7 +94,7 @@ func (w *Workspace) Import(ctx context.Context, req ImportRequest) (*ImportResul
 	if err := w.store.SavePipe(ctx, doc); err != nil {
 		return nil, err
 	}
-	integrity, err := resolve.Integrity(m)
+	integrity, err := pipeIntegrity(m)
 	if err != nil {
 		return nil, err
 	}
@@ -179,7 +179,46 @@ func (w *Workspace) dataset(ctx context.Context, p pipedatasets.Provenance) Data
 	if p.Columns == nil {
 		p.Columns = []pipedatasets.Column{}
 	}
-	return Dataset{Provenance: p, Freshness: pipedatasets.FreshnessOf(p, w.PipelineHash(ctx, p.PipelineID)), Table: pipedatasets.TableIdentifier(p.Name)}
+	d := Dataset{Provenance: p, Freshness: pipedatasets.FreshnessOf(p, w.PipelineHash(ctx, p.PipelineID)), Table: pipedatasets.TableIdentifier(p.Name)}
+	if err := w.mayReadRows(p); err != nil {
+		d.Unreadable = errs.As(err, errs.Permission).Message
+	}
+	d.Readable = d.Unreadable == ""
+	return d
+}
+
+// mayReadRows decides whether this host's session reads the rows of a
+// dataset: the operator always, anyone else only the datasets written under
+// the same principal and policies. A dataset keeps what its writer was
+// allowed to read, so it must not widen what another session sees.
+func (w *Workspace) mayReadRows(p pipedatasets.Provenance) error {
+	access := w.opts.Access
+	switch {
+	case access.Operator:
+		return nil
+	case p.WrittenBy == nil || p.WrittenBy.Context == "":
+		return errs.New(errs.Permission, "the pipeline dataset %q does not record the session that wrote it; only the owner of the project reads it", p.Name).
+			WithHint("refresh the dataset to write it under this session")
+	case access.Context == "" || access.Context != p.WrittenBy.Context:
+		return errs.New(errs.Permission, "the pipeline dataset %q was written under another principal or other policies; this session does not read its rows", p.Name).
+			WithHint("refresh the dataset to write it under this session")
+	}
+	return nil
+}
+
+// mayReadDatasets is mayReadRows for the datasets a node names. A dataset
+// that does not exist is left to the read, which reports it.
+func (w *Workspace) mayReadDatasets(names []string) error {
+	for _, name := range names {
+		p, err := w.opts.Datasets.Get(name)
+		if err != nil {
+			continue
+		}
+		if err := w.mayReadRows(p); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Datasets lists the project's pipeline datasets, sorted by name. A host
@@ -238,6 +277,9 @@ func (w *Workspace) DatasetPreview(ctx context.Context, name string, limit int) 
 		limit = DefaultPreviewLimit
 	case limit > MaxPreviewLimit:
 		limit = MaxPreviewLimit
+	}
+	if err := w.mayReadRows(d.Provenance); err != nil {
+		return nil, err
 	}
 	p := &DatasetPreview{Name: name, Items: []json.RawMessage{}, Limit: limit, Rows: d.Rows, Freshness: d.Freshness}
 	err = w.opts.Datasets.Read(ctx, name, pipedatasets.ReadOptions{Limit: limit}, func(row []byte) error {

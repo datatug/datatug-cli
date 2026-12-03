@@ -6,7 +6,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// pipelinesDatasetsListCommand is `datatug pipelines datasets list`.
+// pipelinesDatasetsListCommand is `datatug pipeline dataset list`.
 func pipelinesDatasetsListCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "list", Short: "List the project's pipeline datasets with their freshness", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		workspace, err := openPipelinesWorkspace(cmd)

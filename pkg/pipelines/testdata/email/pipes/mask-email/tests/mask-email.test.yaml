@@ -1,0 +1,140 @@
+spec: openflange.org/test/v0.1
+pipe: ..
+tests:
+  - name: masks the middle of the local part
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      outputs:
+        email: {values: ["a***e@example.com"]}
+        rejected: {count: 0}
+
+  - name: short local parts are fully masked
+    inputs:
+      email: {values: ["ab@x.io", "a@x.io", "abc@x.io"]}
+    expect:
+      outputs:
+        email: {values: ["**@x.io", "*@x.io", "a*c@x.io"]}
+        rejected: {count: 0}
+
+  - name: counts Unicode code points, not bytes
+    inputs:
+      email: {values: ["ünïcödé@example.com", "日本語のアドレス@例.jp"]}
+    expect:
+      outputs:
+        email: {values: ["ü*****é@example.com", "日******ス@例.jp"]}
+        rejected: {count: 0}
+
+  - name: domain is preserved unchanged
+    inputs:
+      email: {values: ["Alice@Example.COM"]}
+    expect:
+      outputs:
+        email: {values: ["A***e@Example.COM"]}
+        rejected: {disabled: true}
+
+  - name: custom character and preserve counts
+    parameters: {character: "#", preserveFirst: 2, preserveLast: 0}
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      outputs:
+        email: {values: ["al###@example.com"]}
+        rejected: {disabled: true}
+
+  - name: a multi-byte masking character is one code point
+    parameters: {character: "•"}
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      outputs:
+        email: {values: ["a•••e@example.com"]}
+        rejected: {disabled: true}
+
+  - name: preserve nothing masks everything
+    parameters: {preserveFirst: 0, preserveLast: 0}
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      outputs:
+        email: {values: ["*****@example.com"]}
+        rejected: {disabled: true}
+
+  - name: invalid addresses are routed to rejected, valid ones still flow
+    inputs:
+      email:
+        values:
+          - "no-at-sign"
+          - "two@@example.com"
+          - "a@b@example.com"
+          - "@example.com"
+          - "alice@"
+          - "al ice@example.com"
+          - 42
+          - "bob@example.com"
+    expect:
+      outputs:
+        email: {values: ["b*b@example.com"]}
+        rejected:
+          values:
+            - {value: "no-at-sign", reason: "expected exactly one @"}
+            - {value: "two@@example.com", reason: "expected exactly one @"}
+            - {value: "a@b@example.com", reason: "expected exactly one @"}
+            - {value: "@example.com", reason: "empty local part"}
+            - {value: "alice@", reason: "empty domain"}
+            - {value: "al ice@example.com", reason: "contains whitespace"}
+            - {value: 42, reason: "not a string"}
+          schema:
+            type: object
+            required: [value, reason]
+            properties:
+              reason: {type: string}
+
+  - name: an invalid address fails the run when rejected is not connected
+    inputs:
+      email: {values: ["alice@example.com", "no-at-sign"]}
+    expect:
+      status: failed
+      error: {code: E_RUNTIME}
+      outputs:
+        rejected: {disabled: true}
+
+  - name: preserveFirst above the maximum is rejected
+    parameters: {preserveFirst: 9}
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      status: failed
+      error: {code: E_PARAM}
+
+  - name: negative preserveLast is rejected
+    parameters: {preserveLast: -1}
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      status: failed
+      error: {code: E_PARAM}
+
+  - name: character must be exactly one code point
+    parameters: {character: "**"}
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      status: failed
+      error: {code: E_PARAM}
+
+  - name: empty character is rejected
+    parameters: {character: ""}
+    inputs:
+      email: {values: ["alice@example.com"]}
+    expect:
+      status: failed
+      error: {code: E_PARAM}
+
+  - name: empty input stream
+    inputs:
+      email: {values: []}
+    expect:
+      outputs:
+        email: {count: 0}
+        rejected: {count: 0}

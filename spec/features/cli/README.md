@@ -44,6 +44,8 @@ Pinning the contract surface lets the implementation evolve without breaking use
 | [render/](render/README.md) | Re-render `README.md` files inside a project |
 | [dataset/](dataset/README.md) | Inspect datasets — with [`def`](dataset/def/README.md) and [`data`](dataset/data/README.md) subcommands |
 | [datasets/](datasets/README.md) | List datasets in a project |
+| [pipes/](pipes/README.md) | List, show, validate, test, search and import OpenFlange pipes |
+| [pipelines/](pipelines/README.md) | List, show, validate and run OpenFlange pipelines; manage pipeline datasets |
 | [demo/](demo/README.md) | Install and run the bundled demo (Chinook) project |
 | [console/](console/README.md) | Interactive console (placeholder; not implemented) |
 | [db/](db/README.md) | Open a database viewer by URL |

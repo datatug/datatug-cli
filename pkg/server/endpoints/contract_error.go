@@ -225,6 +225,9 @@ func httpStatusFor(code apicontract.ErrorCode) int {
 	if code == "OUTCOME_UNCERTAIN" {
 		return http.StatusConflict
 	}
+	if code == codeTooManyRuns {
+		return http.StatusTooManyRequests
+	}
 	if status := labelHTTPStatus(code); status != 0 {
 		return status
 	}

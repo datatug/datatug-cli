@@ -74,6 +74,8 @@ func DatatugCommand() *cobra.Command {
 		boardCommand(),
 		queriesCommand(),
 		queryCommand(),
+		pipesCommand(),
+		pipelinesCommand(),
 		renderCommandArgs(),
 		scanCommandArgs(),
 		serveCommandArgs(),

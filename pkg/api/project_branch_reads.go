@@ -21,6 +21,25 @@ const (
 	maxQualifiedReadBytes    = 4 << 20
 )
 
+// unbornBranchHead fences a read of a checked-out branch that has no commit
+// yet. Environment state (environmentGitState) resolves such a branch with the
+// same marker, so the branch it reports is one these reads accept (#658).
+const unbornBranchHead = "unborn"
+
+// currentBranchReadState is localGitState for reads. A branch with no commit
+// yet is still the checked-out branch, and reads serve the working tree, so it
+// is read like any other branch, fenced by unbornBranchHead: a first commit
+// landing during the read changes the head and fails the after-read check.
+// Saves keep refusing an unborn branch with dto.ErrInitializationRequired.
+func currentBranchReadState(ctx context.Context, projectDir string) (gitState, error) {
+	state, err := localGitStateSeam(ctx, projectDir)
+	if errors.Is(err, dto.ErrInitializationRequired) && state.branch != "" {
+		state.head = unbornBranchHead
+		return state, nil
+	}
+	return state, err
+}
+
 // withCurrentBranchRead admits only an explicitly selected current branch,
 // holds the project API lock, and rejects a read if the branch or HEAD moves.
 // The store reads the checkout, so opening a different branch by name would
@@ -42,7 +61,7 @@ func withCurrentBranchRead(ctx context.Context, ref dto.ProjectRef, branch strin
 	if err != nil {
 		return nil, err
 	}
-	state, err := localGitStateSeam(ctx, projectDir)
+	state, err := currentBranchReadState(ctx, projectDir)
 	if err != nil {
 		return nil, err
 	}
@@ -55,7 +74,7 @@ func withCurrentBranchRead(ctx context.Context, ref dto.ProjectRef, branch strin
 		return nil, context.DeadlineExceeded
 	}
 	defer func() { _ = lock.Unlock() }()
-	state, err = localGitStateSeam(ctx, projectDir)
+	state, err = currentBranchReadState(ctx, projectDir)
 	if err != nil {
 		return nil, err
 	}
@@ -71,7 +90,7 @@ func withCurrentBranchRead(ctx context.Context, ref dto.ProjectRef, branch strin
 	if err != nil {
 		return nil, err
 	}
-	afterRead, err := localGitStateSeam(ctx, projectDir)
+	afterRead, err := currentBranchReadState(ctx, projectDir)
 	if err != nil || afterRead.branch != state.branch || afterRead.head != state.head {
 		return nil, dto.ErrBranchHeadConflict
 	}

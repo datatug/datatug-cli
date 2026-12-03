@@ -571,7 +571,10 @@ func localGitState(ctx context.Context, projectDir string) (gitState, error) {
 	}
 	head, err := localGitOutputSeam(ctx, projectDir, "rev-parse", "HEAD")
 	if err != nil {
-		return gitState{}, dto.ErrInitializationRequired
+		// The checked-out branch has no commit yet. Saves refuse it; the state
+		// still names the branch so a read can serve its working tree
+		// (currentBranchReadState).
+		return gitState{root: root, gitDir: gitDir, branch: branch}, dto.ErrInitializationRequired
 	}
 	return gitState{root: root, gitDir: gitDir, branch: branch, head: head}, nil
 }

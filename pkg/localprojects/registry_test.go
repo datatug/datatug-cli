@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/datatug/datatug-core/pkg/datatug"
 	"github.com/datatug/datatug-core/pkg/storage/filestore"
 )
 
@@ -36,6 +37,10 @@ func TestCreateArchiveRestoreSurvivesRestartAndPreservesNativeProject(t *testing
 	envs, err := filestore.NewProjectStore(request.ID, filepath.Join(root, request.ID)).LoadEnvironments(ctx)
 	if err != nil || len(envs) != 1 || envs[0].ID != "dev" {
 		t.Fatalf("default environment unavailable: %+v %v", envs, err)
+	}
+	// The project file summarizes the default environment (#659).
+	if err = filestore.CheckProjectEnvironmentsSummary(ctx, filepath.Join(root, "music")); err != nil || len(native.Environments) != 1 || *native.Environments[0] != (datatug.ProjEnvBrief{ID: "dev", Title: "Development"}) {
+		t.Fatalf("environments summary: %+v %v", native.Environments, err)
 	}
 	if err = os.WriteFile(filepath.Join(root, "music", "evidence.txt"), []byte("keep"), 0600); err != nil {
 		t.Fatal(err)

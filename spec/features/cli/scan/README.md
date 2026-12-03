@@ -202,7 +202,7 @@ This is the one place the files of a scan are written down. It is the layout of 
 
 | File | Written by | Fields |
 |---|---|---|
-| `datatug-project.json` | `SaveProject` | `id`, `access`, `created` |
+| `datatug-project.json` | `SaveProject` | `id`, `access`, `created`; `environments`, the summary of the folder `environments` (see [the environments summary](#the-environments-summary)) |
 | `README.md` | `SaveProject` | generated text, on the first scan; a `README.md` already in the folder is kept as it is: `SaveProject` replaces it on every save, so the scan puts it back (`saveKeepingReadme`, `pkg/api/scan_layout.go`) |
 | `environments/<env>/<env>.env.json` | `SaveProject` | `id`; `dbServers[]` with `driver`, `host` and `port` (`sqlserver` only: none for `sqlite3` or `postgres`, see [REQ: postgres-project-holds-no-connection](#req-postgres-project-holds-no-connection)) and `catalogs[]`, the ids of the databases scanned on that server |
 | `environments/<env>/catalogs/<db>/<db>.db.json` | `SaveEnvDbCatalog` | `id`; `driver`; `path` (`sqlite3`: see [REQ: sqlite-path-stored-portably](#req-sqlite-path-stored-portably); `postgres`: the path of the connection descriptor); `dbModel`, the model id; `schemas`, always `[]` |
@@ -210,6 +210,12 @@ This is the one place the files of a scan are written down. It is the layout of 
 | `dbmodels/<model>/<model>.dbmodel.json` | `SaveProject` | `id`; `environments[]` with `id` and `DbCatalogs[]` of `id` (no schemas, no tables) |
 | `dbmodels/<model>/<schema>/tables/<T>/<schema>.<T>.columns.json` | the CLI | `columns[]`, in the engine's column order, each with `name`, `ordinalPosition`, `pkPosition` (the 1-based place in the primary key, left out when the column is not in it), `isNullable`, `dbType`, the other column properties the engine reports (such as `default` and `charMaxLength`), and `byEnv`, which holds each environment that has the column, each with `status` `exists` (see [REQ: rescan-keeps-other-environments](#req-rescan-keeps-other-environments)) |
 | `dbmodels/<model>/<schema>/views/<T>/<schema>.<T>.columns.json` | the CLI | the same, for a view |
+
+### The environments summary
+
+`environments` in `datatug-project.json` lists every environment of the folder `environments`, archived ones included, so a project summary (`project_summary`) lists them without reading that folder (issue 659). An entry holds the environment's `id` and its `title`, which is left out when the environment has none: the fields the readers of the summary use (the environment selector, quick search and the query editor of the web app, which mark archived environments themselves). The entries follow the saved `environmentOrder` first and then the remaining environments by stage (local, dev, qa, uat, any other, prod), the order of the environment state. A project with no environments has no `environments`.
+
+The summary is kept correct when it is written, never by a read: every store of the project file (`SaveProject`: `scan`, `init`, `render`, `db add`, the demo flows) and every write of an environment (`SaveEnvironment`, `SaveEnvironments`, `DeleteEnvironment`, and the agent's create-environment, save-order and public-connection commits, in the same transaction) rebuilds it from the folder. `validate` reports a summary that differs from the folder, and `render` repairs it.
 
 A table or view is the folder `<T>`: the readers list tables and views by folder name, and read the columns from the one file in it whose name ends in `.columns.json`, found by listing the folder: a `[` in a table name, or in the path of the project, is a character of a name and not a pattern, so `t[1]` and `t1` are two tables. Nothing else is written. In particular the project holds no foreign keys, no indexes, no record counts and no DDL, and no password. A scan of PostgreSQL records its driver and its catalog id only, and the name of an environment variable in a descriptor, and no host, port, user, password or URL in any project file (see [PostgreSQL](#postgresql)).
 

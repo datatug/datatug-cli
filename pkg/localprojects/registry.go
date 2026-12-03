@@ -288,11 +288,15 @@ func (r *Registry) Create(ctx context.Context, request Create, authorize ...func
 			return err
 		}
 		defer func() { _ = stagingRoot.Close() }()
+		dev := &datatug.Environment{ProjectItem: datatug.ProjectItem{ProjItemBrief: datatug.ProjItemBrief{ID: "dev", Title: "Development"}, Access: "private"}}
 		file := projectDocument{ProjectFile: datatug.ProjectFile{
 			ProjectItem:      datatug.ProjectItem{ProjItemBrief: datatug.ProjItemBrief{ID: request.ID, Title: request.Title}, Access: "private"},
 			Created:          &datatug.ProjectCreated{At: registryIO.now().UTC()},
 			EnvironmentOrder: []string{"dev"},
 		}, LocalCreation: &wantCreation}
+		// The project file summarizes the environments folder it is created
+		// with (#659); one known environment cannot fail to summarize.
+		_, _ = file.SyncEnvironmentsSummary(datatug.Environments{dev})
 		if err = file.Validate(); err != nil {
 			return err
 		}
@@ -313,7 +317,7 @@ func (r *Registry) Create(ctx context.Context, request Create, authorize ...func
 		if err != nil {
 			return err
 		}
-		err = writeJSONRoot(envRoot, storage.JsonFileName("dev", storage.EnvFileSuffix), datatug.Environment{ProjectItem: datatug.ProjectItem{ProjItemBrief: datatug.ProjItemBrief{ID: "dev", Title: "Development"}, Access: "private"}})
+		err = writeJSONRoot(envRoot, storage.JsonFileName("dev", storage.EnvFileSuffix), *dev)
 		_ = envRoot.Close()
 		if err != nil {
 			return err

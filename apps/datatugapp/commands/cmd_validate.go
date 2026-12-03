@@ -59,6 +59,10 @@ var validateProjectStore = func(v *projectBaseCommand) datatug.ProjectStore {
 	return v.store.GetProjectStore(v.projectID)
 }
 
+// validateEnvironmentsSummary is a seam over the drift check of the project
+// file's environments summary, so tests can drive a failure to run it.
+var validateEnvironmentsSummary = filestore.CheckProjectEnvironmentsSummary
+
 func validateProject(projDir string) (err error) {
 	var v projectBaseCommand
 	v.ProjectDir = projDir
@@ -86,6 +90,15 @@ func validateProject(projDir string) (err error) {
 	log.Println("Validating loaded project...")
 	if err = project.Validate(); err != nil {
 		return fmt.Errorf("DataTug project is not valid: %w", err)
+	}
+
+	// The project file's environments summary is what a project summary
+	// lists (#659); it must match the environments folder.
+	if err = validateEnvironmentsSummary(ctx, v.ProjectDir); err != nil {
+		if errors.Is(err, datatug.ErrEnvironmentsSummaryDrift) {
+			return fmt.Errorf("DataTug project is not valid: %w (`datatug render --dir %s` stores it again)", err, v.ProjectDir)
+		}
+		return fmt.Errorf("failed to check the environments summary of [%s]: %w", v.ProjectDir, err)
 	}
 
 	log.Println("DataTug project is valid.")

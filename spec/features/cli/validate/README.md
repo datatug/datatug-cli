@@ -50,6 +50,10 @@ Each project MUST be loaded via the standard project store (`v.store.GetProjectS
 
 Validation logic MUST be delegated to `project.Validate()` on the loaded `datatug.Project` value. The CLI command does NOT implement validation rules itself; it is a thin entry point. Rules are owned by `pkg/datatug-core`.
 
+#### REQ: environments-summary-in-sync
+
+After `project.Validate()` succeeds, `datatug validate` MUST check that the `environments` summary of `datatug-project.json` matches the folder `environments` (`filestore.CheckProjectEnvironmentsSummary`; the rule is owned by datatug-core, see [the environments summary](../scan/README.md#the-environments-summary)): the same environments, archived ones included, with the same ids, titles and order. A summary that differs MUST fail validation with one error that names what the summary lists, what the folder holds, and the repair: `datatug render --dir <dir>`, which stores the project file again.
+
 #### REQ: first-failure-wins
 
 On the first validation error, the command MUST exit non-zero (`1` — runtime error, or `2` if rules introduce an InvalidArgs-class — the project-side rule set today only emits generic errors). It MUST NOT continue validating subsequent projects.
@@ -104,6 +108,12 @@ A project with a known structural error exits non-zero, and the error is describ
 **Requirements:** validate#req:repo-root-multi-project, validate#req:first-failure-wins
 
 In a repo-root layout with three projects where the second is invalid, `datatug validate` validates the first, fails on the second, and does NOT attempt to validate the third.
+
+### AC: drifted-environments-summary-fails
+
+**Requirements:** validate#req:environments-summary-in-sync
+
+A project whose folder `environments` holds an environment its `datatug-project.json` summary does not list exits non-zero, with an error that names `datatug render --dir <dir>`; after `datatug render`, the same project validates.
 
 ## Open Questions
 

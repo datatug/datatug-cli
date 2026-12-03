@@ -75,7 +75,8 @@ func pipelinesRoutes(path string, router router, wrap wrapper, writeOnly bool, c
 		route(router, wrap, http.MethodGet, path+"/pipes/contract", pipeContractHandler)
 		route(router, wrap, http.MethodGet, path+"/pipes/search", pipesSearchHandler)
 		route(router, wrap, http.MethodPost, path+"/pipes/validate", pipesValidateHandler)
-		route(router, wrap, http.MethodPost, path+"/pipes/test", pipesTestHandler)
+		// The results of a test carry the items its pipe produced.
+		route(router, wrap, http.MethodPost, path+"/pipes/test", refuseAgentRows(pipesTestHandler))
 
 		route(router, wrap, http.MethodGet, path+"/pipelines", pipelinesListHandler)
 		route(router, wrap, http.MethodGet, path+"/pipelines/:id", pipelineGetHandler)
@@ -517,7 +518,7 @@ func pipesTestHandler(w http.ResponseWriter, r *http.Request) {
 	var result *pipelines.TestResult
 	workspace, err := pipelinesWorkspace(r, "", "")
 	if err == nil {
-		result, err = workspace.TestPipes(r.Context(), r.URL.Query().Get("id"), nil)
+		result, err = workspace.TestPipes(r.Context(), r.URL.Query().Get("id"), nil, nil)
 	}
 	writeContractResponse(w, r, pipelinesError(err), result)
 }

@@ -350,6 +350,9 @@ func (w *Workspace) contract(m *manifest.Manifest, ref, source string, withBody 
 	c.NotRunnable = c.Unsupported
 	if c.Supported && w.opts.AllowPipes != nil {
 		c.NotRunnable, c.AllowWith = w.notAllowed(m)
+		if c.NotRunnable == "" && w.derivesPermissions(m) {
+			c.NotRunnable = derivedReason
+		}
 	}
 	c.Runnable = c.NotRunnable == ""
 	return c
@@ -410,7 +413,10 @@ func (w *Workspace) allowedGrants(ctx context.Context, target string, o openflan
 }
 
 // grantsOfPlan judges every node of a plan, nested ones too, against the
-// operator's allow-list.
+// operator's allow-list: what its pipe declares and what follows from its
+// parameters. A node is granted only what its own pipe needs, so the run-wide
+// grants are what the allowed pipes declare; a pipe whose permissions follow
+// from its parameters is not one an entry can name.
 func (w *Workspace) grantsOfPlan(plan *pipeline.Plan) (manifest.Permissions, error) {
 	var grants manifest.Permissions
 	var refused errs.List
@@ -419,6 +425,9 @@ func (w *Workspace) grantsOfPlan(plan *pipeline.Plan) (manifest.Permissions, err
 			return
 		}
 		reason, flag := w.notAllowed(n.Manifest)
+		if reason == "" && (w.derivesPermissions(n.Manifest) || !derivedPermissions(n).IsZero()) {
+			reason = derivedReason
+		}
 		if reason != "" {
 			problem := errs.New(errs.Permission, "node %q: the pipe %s does not run on this host: %s", nodePath, n.Pipe, w.scrub(reason)).
 				WithNode(strings.Split(nodePath, "/")[0])

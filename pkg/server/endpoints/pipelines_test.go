@@ -536,6 +536,10 @@ func TestPipelinesAPI_PipesValidateTestSearchImport(t *testing.T) {
 	assert.NotZero(t, tests.Passed)
 	refused(t, api.call(http.MethodPost, "/pipes/test?id=nope", nil), http.StatusNotFound, "NOT_FOUND")
 	refused(t, api.call(http.MethodPost, "/pipes/validate?id=nope", nil), http.StatusNotFound, "NOT_FOUND")
+	// The results of a test carry the items its pipe produced: not for an agent.
+	api.agent = true
+	refused(t, api.call(http.MethodPost, "/pipes/test?id=lowercase", nil), http.StatusForbidden, "FIELD_PROTECTION_RAW_REFUSED")
+	api.agent = false
 
 	mustWriteFile(t, filepath.Join(api.dir, "pipes", "mask-email", "mask.star"), "def broken(:\n")
 	one := into[pipesValidationResponse](t, api.call(http.MethodPost, "/pipes/validate?id=mask-email&id=lowercase", nil), http.StatusOK)

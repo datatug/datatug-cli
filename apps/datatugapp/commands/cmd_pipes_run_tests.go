@@ -10,6 +10,7 @@ import (
 // pipesTestCommand is `datatug pipe test [id]`.
 func pipesTestCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "test [id]", Short: "Run the portable tests of project pipes (tests/*.test.yaml)",
+		Long: "Run the portable tests of project pipes (tests/*.test.yaml). A test case is granted what --grant grants, never the `grants` its test file writes.",
 		Args: cobra.MaximumNArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 			workspace, err := openPipelinesWorkspace(cmd)
 			if err != nil {
@@ -35,7 +36,8 @@ func pipesTestCommand() *cobra.Command {
 					}
 				}
 			}
-			result, err := workspace.TestPipes(cmd.Context(), id, onResult)
+			grants, _ := cmd.Flags().GetStringArray(pipelinesGrantFlag)
+			result, err := workspace.TestPipes(cmd.Context(), id, grants, onResult)
 			if err != nil {
 				return pipelinesFailure(cmd, err)
 			}
@@ -52,5 +54,6 @@ func pipesTestCommand() *cobra.Command {
 			return nil
 		}}
 	addPipelinesFlags(cmd)
+	cmd.Flags().StringArray(pipelinesGrantFlag, nil, "Permission granted to every test case: subprocess, network=host:port, fs.read=path, fs.write=path, env=NAME, secret=NAME (repeatable); a test file's own `grants` are not honoured")
 	return cmd
 }

@@ -98,18 +98,25 @@ func (w *Workspace) compile(ctx context.Context, id string, draftYAML, draftMani
 		secrets = deny
 	}
 	options := openflange.CompileOptions{Params: params, CoerceParams: coerce, Grants: grants, ValidateOnly: validateOnly, Env: env, Secrets: secrets}
-	var err2 error
-	// On a host with an allow-list a run or a validation is granted what the
-	// list allows and never what its caller asks for.
 	// A save asks only whether the pipeline is well-formed: what may run is
 	// decided when it runs.
 	options.Trusted = trusted
-	if w.opts.AllowPipes != nil && !trusted {
-		options.Grants, err2 = w.allowedGrants(ctx, target, options)
+	// Grants written in the pipeline file grant nothing in DataTug: such a
+	// file does not validate, so it is neither saved as clean nor run.
+	if f, _ := pipeline.Parse(text, datatug.PipelineFileName); f != nil {
+		err = documentGrants(f, filepath.Join(w.pipelineDir(id), datatug.PipelineFileName)).Err()
+	}
+	// On a host with an allow-list a run or a validation is granted what the
+	// list allows and never what its caller asks for.
+	if err == nil && w.opts.AllowPipes != nil && !trusted {
+		options.Grants, err = w.allowedGrants(ctx, target, options)
 	}
 	var plan *pipeline.Plan
-	if err = err2; err == nil {
+	if err == nil {
 		plan, err = w.Engine.Compile(ctx, target, options)
+	}
+	if err == nil {
+		err = nestedGrants(plan).Err()
 	}
 	if err != nil {
 		// Located while the draft is still mapped to its pipeline.

@@ -159,7 +159,7 @@ func TestImportPinsARegistryPipeInTheProject(t *testing.T) {
 func TestPipeTests(t *testing.T) {
 	k := newKit(t, Options{})
 	var seen []TestCase
-	one, err := k.w.TestPipes(ctx, "lowercase", func(c TestCase) { seen = append(seen, c) })
+	one, err := k.w.TestPipes(ctx, "lowercase", nil, func(c TestCase) { seen = append(seen, c) })
 	require.NoError(t, err)
 	assert.Positive(t, one.Passed)
 	assert.Equal(t, 1, one.Files)
@@ -167,26 +167,26 @@ func TestPipeTests(t *testing.T) {
 	assert.Equal(t, "pipes/lowercase/tests/lowercase.test.yaml", one.Results[0].File)
 	assert.True(t, one.Results[0].Passed)
 
-	_, err = k.w.TestPipes(ctx, "std:filter", nil)
+	_, err = k.w.TestPipes(ctx, "std:filter", nil, nil)
 	assert.ErrorContains(t, err, "not a pipe of this project")
-	_, err = k.w.TestPipes(ctx, "nope", nil)
+	_, err = k.w.TestPipes(ctx, "nope", nil, nil)
 	assert.True(t, IsNotFound(err))
 
 	// A failing expectation is reported with its difference.
 	testFile := filepath.Join(k.dir, "pipes", "lowercase", "tests", "lowercase.test.yaml")
 	require.NoError(t, os.WriteFile(testFile, []byte("spec: openflange.org/test/v0.1\npipe: ..\ntests:\n  - name: wrong\n    inputs:\n      text: {values: [\"A\"]}\n"+
 		"    expect:\n      outputs:\n        text: {values: [\"A\"]}\n"), 0o600))
-	failed, err := k.w.TestPipes(ctx, "lowercase", nil)
+	failed, err := k.w.TestPipes(ctx, "lowercase", nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, 1, failed.Failed)
 	require.NotEmpty(t, failed.Results[0].Failures)
 	assert.Equal(t, "text", failed.Results[0].Failures[0].Port)
 	require.NoError(t, os.WriteFile(testFile, []byte("tests: ["), 0o600))
-	_, err = k.w.TestPipes(ctx, "", nil)
+	_, err = k.w.TestPipes(ctx, "", nil, nil)
 	assert.Error(t, err)
 
 	require.NoError(t, os.RemoveAll(filepath.Join(k.dir, "pipes")))
-	none, err := k.w.TestPipes(ctx, "", nil)
+	none, err := k.w.TestPipes(ctx, "", nil, nil)
 	require.NoError(t, err)
 	assert.Equal(t, &TestResult{Results: []TestCase{}}, none)
 }

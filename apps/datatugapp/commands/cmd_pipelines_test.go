@@ -344,6 +344,11 @@ func TestPipesCommands(t *testing.T) {
 	assert.Contains(t, stdout, `"failed": 0`)
 	_, _, code = pipelinesCLI(t, "pipe", "test", "nope")
 	assert.Equal(t, exitCodeUsage, code)
+	// Grants come from --grant, never from a test file.
+	_, stderr, code = pipelinesCLI(t, "pipe", "test", "lowercase", "--grant", "subprocess")
+	require.Equal(t, 0, code, stderr)
+	_, stderr, code = pipelinesCLI(t, "pipe", "test", "lowercase", "--grant", "nonsense=1")
+	assert.Equal(t, exitCodeUsage, code, stderr)
 	_, _, code = pipelinesCLI(t, "pipe", "validate", "nope")
 	assert.Equal(t, exitCodeUsage, code)
 	for _, command := range []string{"validate", "test"} {

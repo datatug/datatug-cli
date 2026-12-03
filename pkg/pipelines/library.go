@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +14,8 @@ import (
 	"github.com/datatug/datatug-core/pkg/storage"
 	openflange "github.com/openflange/openflange-go"
 	"github.com/openflange/openflange-go/errs"
+	"github.com/openflange/openflange-go/manifest"
+	"github.com/openflange/openflange-go/pipeline"
 	"github.com/openflange/openflange-go/pipetest"
 	"github.com/openflange/openflange-go/registry"
 	"github.com/openflange/openflange-go/resolve"
@@ -124,8 +127,22 @@ func (w *Workspace) Import(ctx context.Context, req ImportRequest) (*ImportResul
 }
 
 // TestPipes runs the portable tests of one project pipe, or of all of them
-// when id is "".
-func (w *Workspace) TestPipes(ctx context.Context, id string, onResult func(TestCase)) (*TestResult, error) {
+// when id is "". A test case is granted what the person who runs the tests
+// grants (grants, as `--grant` takes them) on the command line, or what the
+// operator's allow-list allows on a server, which takes no grants: never what
+// its test file writes. On a server a case gets no environment variable and
+// no secret, and it does not read or write project data.
+func (w *Workspace) TestPipes(ctx context.Context, id string, grants []string, onResult func(TestCase)) (*TestResult, error) {
+	if w.opts.AllowPipes != nil && len(grants) > 0 {
+		return nil, errs.New(errs.Permission, "this host takes no grants: its operator allows pipes")
+	}
+	granted, err := grantsOf(grants)
+	if err != nil {
+		return nil, err
+	}
+	if cwd, err := osGetwd(); err == nil {
+		granted = granted.Rebase(cwd)
+	}
 	target := filepath.Join(w.Project.Dir, storage.PipesFolder)
 	if id != "" {
 		pipe, err := w.Pipe(ctx, id)
@@ -139,6 +156,10 @@ func (w *Workspace) TestPipes(ctx context.Context, id string, onResult func(Test
 	} else if _, err := os.Stat(target); err != nil {
 		return &TestResult{Results: []TestCase{}}, nil
 	}
+	files, err := pipetestDiscover(target)
+	if err != nil {
+		return nil, err
+	}
 	testCase := func(r pipetest.Result) TestCase {
 		c := TestCase{File: w.rel(r.File), Name: r.Name, Line: r.Line, Passed: r.Passed, DurationMs: r.DurationMs, Status: r.Status, Error: r.Error}
 		for _, failure := range r.Failures {
@@ -147,18 +168,110 @@ func (w *Workspace) TestPipes(ctx context.Context, id string, onResult func(Test
 		return c
 	}
 	options := pipetest.Options{Registry: w.Engine.Registry, Resolver: w.Engine.Resolver, EvalExpr: openflange.EvalExpr}
-	if onResult != nil {
-		options.OnResult = func(r pipetest.Result) { onResult(testCase(r)) }
+	out := &TestResult{Results: []TestCase{}}
+	var loadErrs errs.List
+	for _, path := range files {
+		f, err := pipetest.Load(path)
+		if err != nil {
+			loadErrs = append(loadErrs, errs.Flatten(err, errs.Manifest)...)
+			continue
+		}
+		out.Files++
+		for _, c := range f.Tests {
+			var r pipetest.Result
+			if refusal := w.grantTestCase(ctx, f, c, granted); refusal != "" {
+				r = pipetest.Result{File: f.Path, Name: c.Name, Line: c.Line, Status: "not run", Failures: []pipetest.Failure{{Message: refusal}}}
+			} else {
+				r = pipetest.RunFile(ctx, &pipetest.File{Path: f.Path, Pipe: f.Pipe, Tests: []*pipetest.Case{c}}, options)[0]
+			}
+			result := testCase(r)
+			if result.Passed {
+				out.Passed++
+			} else {
+				out.Failed++
+			}
+			out.Results = append(out.Results, result)
+			if onResult != nil {
+				onResult(result)
+			}
+		}
 	}
-	summary, err := pipetest.Run(ctx, target, options)
-	if err != nil {
+	if err := loadErrs.Err(); err != nil {
 		return nil, err
 	}
-	out := &TestResult{Passed: summary.Passed, Failed: summary.Failed, Files: summary.Files, Results: []TestCase{}}
-	for _, r := range summary.Results {
-		out.Results = append(out.Results, testCase(r))
-	}
 	return out, nil
+}
+
+// Seams for tests.
+var (
+	osGetwd          = os.Getwd
+	pipetestDiscover = pipetest.Discover
+)
+
+// testTarget is the pipe a test file tests: a local reference is relative
+// to the folder of the file.
+func testTarget(f *pipetest.File) string {
+	if pipeline.IsLocalRef(f.Pipe) && !filepath.IsAbs(f.Pipe) {
+		return filepath.Join(filepath.Dir(f.Path), filepath.FromSlash(f.Pipe))
+	}
+	return f.Pipe
+}
+
+// grantTestCase replaces the grants of a test case with what this host
+// grants, and says why the case does not run, if it does not. A case that
+// does not compile is left to the test run, which reports why.
+func (w *Workspace) grantTestCase(ctx context.Context, f *pipetest.File, c *pipetest.Case, granted manifest.Permissions) string {
+	c.Grants = granted
+	target := testTarget(f)
+	dir := filepath.Dir(f.Path)
+	server := w.opts.AllowPipes != nil
+	if server && filepath.IsAbs(target) && !w.inProject(target) {
+		return "the pipe under test lies outside the project; a test on this host tests a pipe of the project"
+	}
+	o := openflange.CompileOptions{Params: c.Parameters, BaseDir: dir, ValidateOnly: true, Trusted: true, Env: deny, Secrets: deny}
+	plan, err := w.Engine.Compile(ctx, target, o)
+	if err != nil {
+		c.Grants = manifest.Permissions{}
+		return ""
+	}
+	found := append(targetGrants(target), nestedGrants(plan)...)
+	if len(found) > 0 {
+		return w.scrub(found[0].Message) + "; " + grantsHint
+	}
+	if !server {
+		return ""
+	}
+	refusal := ""
+	plan.Walk(func(_ string, n *pipeline.Node) {
+		if refusal == "" && n.Manifest != nil && strings.HasPrefix(n.Pipe, "builtin:datatug/") {
+			refusal = fmt.Sprintf("the test uses %s; a pipe test on this host does not read or write project data", n.Pipe)
+		}
+	})
+	if refusal != "" {
+		return refusal
+	}
+	allowed, err := w.grantsOfPlan(plan)
+	if err != nil {
+		return w.scrub(errs.Flatten(err, errs.Permission)[0].Message)
+	}
+	// Explicitly no environment and no secret: the test runner would read
+	// them from the environment of the server.
+	allowed.Environment, allowed.Secrets = nil, nil
+	c.Grants = allowed
+	return ""
+}
+
+// inProject reports whether a path lies inside the project folder, symbolic
+// links resolved.
+func (w *Workspace) inProject(path string) bool {
+	root := w.Project.Dir
+	for _, p := range []*string{&root, &path} {
+		if physical, err := filepath.EvalSymlinks(*p); err == nil {
+			*p = physical
+		}
+	}
+	r, _ := filepath.Rel(root, path) // both are absolute
+	return r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
 }
 
 func (w *Workspace) datasets() (*pipedatasets.Store, error) {

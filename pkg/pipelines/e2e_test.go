@@ -51,7 +51,7 @@ func TestEmailExamplePipesRunUnchanged(t *testing.T) {
 	assert.Equal(t, "builtin", byID["customers"].Adapter)
 	assert.Equal(t, int64(2), status.Outputs["valid"].Records)
 
-	tests, err := k.w.TestPipes(context.Background(), "", nil)
+	tests, err := k.w.TestPipes(context.Background(), "", nil, nil)
 	require.NoError(t, err)
 	assert.Zero(t, tests.Failed)
 	assert.Positive(t, tests.Passed)

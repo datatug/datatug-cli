@@ -127,7 +127,7 @@ func environmentGitState(ctx context.Context, root string) (gitState, error) {
 	if e != nil {
 		return gitState{}, e
 	}
-	return gitState{root: top, gitDir: gitDir, branch: branch, head: "unborn"}, nil
+	return gitState{root: top, gitDir: gitDir, branch: branch, head: unbornBranchHead}, nil
 }
 func withLocalEnvironment(ctx context.Context, requested dto.EnvironmentScope, initialize bool, fn func(*filestore.EnvironmentFiles, dto.EnvironmentScope, string, dto.EnvironmentCapabilities, string) error) error {
 	generation := SecurityContextID()

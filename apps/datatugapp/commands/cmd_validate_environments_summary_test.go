@@ -44,13 +44,10 @@ func TestValidateReportsAndRenderRepairsEnvironmentsSummaryDrift(t *testing.T) {
 		t.Fatalf("drift not reported with a hint: %s", out)
 	}
 	logged.Reset()
-	old := renderInitProject
-	t.Cleanup(func() { renderInitProject = old })
-	renderInitProject = func(v *renderCommand) error {
-		v.ProjectDir = dir
-		return nil
-	}
-	if err = renderCommandAction(nil, nil); err != nil {
+	// The repair the hint names, run as the command line runs it.
+	render := renderCommandArgs()
+	render.SetArgs([]string{"--dir", dir})
+	if err = render.Execute(); err != nil {
 		t.Fatalf("render: %v", err)
 	}
 	if err = validateProject(dir); err != nil {

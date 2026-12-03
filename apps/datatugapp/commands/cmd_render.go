@@ -18,8 +18,15 @@ var renderInitProject = func(v *renderCommand) error {
 	return v.initProjectCommand(projectCommandOptions{projNameOrDirRequired: true})
 }
 
-func renderCommandAction(_ *cobra.Command, _ []string) error {
+func renderCommandAction(cmd *cobra.Command, _ []string) error {
 	v := &renderCommand{}
+	if cmd != nil {
+		// The project is given as its spec says (`--dir <path>` or
+		// `--project <id>`); with neither the command used to have no way to
+		// name one, and it always failed.
+		v.ProjectDir, _ = cmd.Flags().GetString("dir")
+		v.ProjectName, _ = cmd.Flags().GetString("project")
+	}
 	if err := renderInitProject(v); err != nil {
 		return err
 	}
@@ -50,12 +57,15 @@ func renderCommandAction(_ *cobra.Command, _ []string) error {
 }
 
 func renderCommandArgs() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "render",
 		Short: "Renders readme.md files",
-		Long:  "Updates readme.md files - this is useful for updating them without scan",
+		Long:  "Updates readme.md files and the environments summary of the project file - this is useful for updating them without scan",
 		RunE:  renderCommandAction,
 	}
+	cmd.Flags().StringP("dir", "d", "", "Project directory")
+	cmd.Flags().StringP("project", "p", "", "Registered project id/name")
+	return cmd
 }
 
 // scanDbCommand defines parameters for scan consoleCommand

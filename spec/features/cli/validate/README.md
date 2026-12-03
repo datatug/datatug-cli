@@ -52,7 +52,11 @@ Validation logic MUST be delegated to `project.Validate()` on the loaded `datatu
 
 #### REQ: environments-summary-in-sync
 
-After `project.Validate()` succeeds, `datatug validate` MUST check that the `environments` summary of `datatug-project.json` matches the folder `environments` (`filestore.CheckProjectEnvironmentsSummary`; the rule is owned by datatug-core, see [the environments summary](../scan/README.md#the-environments-summary)): the same environments, archived ones included, with the same ids, titles and order. A summary that differs, including a missing summary in a project that has environments, MUST fail validation (non-zero exit) with one error that names what the summary lists, what the folder holds, and the repair: `datatug render --dir <dir>`, which stores the project file again. A project made before the summary existed fails until it is rendered and committed. A check that cannot run (the folder cannot be read) MUST fail validation.
+After `project.Validate()` succeeds, `datatug validate` MUST check that the `environments` summary of `datatug-project.json` matches the folder `environments` (`filestore.CheckProjectEnvironmentsSummary`; the rule is owned by datatug-core, see [the environments summary](../scan/README.md#the-environments-summary)): the same environments, archived ones included, with the same ids, titles and order. A summary that differs, including a missing summary in a project that has environments, MUST fail validation (non-zero exit) with one error that names what the summary lists, what the folder holds, and the repair: `datatug validate --fix --dir <dir>`. A project made before the summary existed fails until it is repaired and committed. A check that cannot run (the folder cannot be read) MUST fail validation.
+
+#### REQ: fix-rebuilds-environments-summary
+
+With `--fix`, `datatug validate` MUST first rebuild the `environments` summary of each project it validates from the folder `environments` (`filestore.RepairProjectEnvironmentsSummary`), then validate. The repair MUST change only the bytes of that member of `datatug-project.json`, laid out as the file lays out its members (its indentation, or one line for a compact file); it MUST NOT write any other file, and MUST NOT write the project file when the summary is in sync. It logs one line when it rebuilds a summary. The repair MUST NOT leave the environment store's markers (`.datatug-environments.lock`, `.datatug-environments-owner.json`) in the project folder, so `git status` shows only the project file.
 
 #### REQ: first-failure-wins
 
@@ -113,7 +117,13 @@ In a repo-root layout with three projects where the second is invalid, `datatug 
 
 **Requirements:** validate#req:environments-summary-in-sync
 
-A project whose folder `environments` holds an environment its `datatug-project.json` summary does not list exits non-zero, with an error that names both lists and `datatug render --dir <dir>`; after `datatug render --dir <dir>`, the same project validates.
+A project whose folder `environments` holds an environment its `datatug-project.json` summary does not list exits non-zero, with an error that names both lists and `datatug validate --fix --dir <dir>`; after `datatug validate --fix --dir <dir>`, the same project validates. (`TestValidateFixRepairsEnvironmentsSummaryDrift`.)
+
+### AC: fix-is-a-summary-only-diff
+
+**Requirements:** validate#req:fix-rebuilds-environments-summary
+
+On a clone of `datatug/datatug-demo-project` whose `demo-project-1` summary is out of order, `datatug validate --fix` exits `0` and `git status --untracked-files=all --ignored` lists only `demo-project-1/datatug-project.json`, whose diff moves one entry of `environments` and nothing else. A second `datatug validate --fix` writes nothing. (`TestValidateFixRepairsEnvironmentsSummaryDrift`, datatug-core `TestRepairProjectEnvironmentsSummary`.)
 
 ## Open Questions
 

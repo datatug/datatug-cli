@@ -44,7 +44,7 @@ A user could re-run `scan` to refresh them, but `scan` requires database connect
 
 #### REQ: rebuilds-environments-summary
 
-`render` stores the project file, so it MUST rebuild the `environments` summary of `datatug-project.json` from the folder `environments` (see [the environments summary](../scan/README.md#the-environments-summary)). The summary is derived from the environment files, not metadata of its own, so this is how a summary that `validate` reports as drifted is repaired.
+`render` stores the project file, so it MUST rebuild the `environments` summary of `datatug-project.json` from the folder `environments` (see [the environments summary](../scan/README.md#the-environments-summary)). Like every store of a project, it MUST write a metadata file only when its value changes, keeping the file's indentation, and MUST edit an existing project file member by member (datatug-core). `render` also regenerates the `README.md` files, which is why the repair `validate` names is the summary-only `datatug validate --fix`.
 
 #### REQ: idempotent
 
@@ -103,7 +103,7 @@ Two back-to-back `datatug render` invocations against the same project produce b
 
 **Requirements:** render#req:rebuilds-environments-summary
 
-In a project whose `datatug-project.json` lists no environment of its folder `environments`, `datatug render` exits `0` and the project file's `environments` then lists every environment of the folder, and `datatug validate` passes.
+In a project whose `datatug-project.json` lists no environment of its folder `environments`, `datatug render --dir <dir>` exits `0` and the project file's `environments` then lists every environment of the folder, and `datatug validate` passes. A project file whose value does not change keeps its bytes. (`TestRenderRebuildsEnvironmentsSummary`, `TestCov100fRenderCommand`.)
 
 ## Open Questions
 

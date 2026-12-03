@@ -62,7 +62,7 @@ func localNonGitProjectEnvironments(ctx context.Context, ref dto.ProjectRef) (ou
 			return err
 		}
 		if resolved.ResolvedBranch != nil {
-			return errors.New("branch is required for a qualified project read")
+			return ErrBranchRequired
 		}
 		reader, err := openQualifiedProjectReaderSeam(files.Root)
 		if err != nil {
@@ -94,7 +94,7 @@ func localNonGitProjectEnvironments(ctx context.Context, ref dto.ProjectRef) (ou
 		// before publishing so this route cannot bypass branch admission.
 		_, gitErr := environmentGitState(ctx, files.Root)
 		if gitErr == nil {
-			return errors.New("branch is required for a qualified project read")
+			return ErrBranchRequired
 		}
 		var gitFailure *EnvironmentError
 		if errors.As(gitErr, &gitFailure) {

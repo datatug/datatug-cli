@@ -160,6 +160,8 @@ func writeProjectMutationError(w http.ResponseWriter, r *http.Request, err error
 		status, code, message = http.StatusBadRequest, "UNSUPPORTED_CAPABILITY", "selected project store cannot perform this operation"
 	case errors.Is(err, dto.ErrInitializationRequired):
 		status, code, message = http.StatusConflict, "INITIALIZATION_REQUIRED", "initialize a Git branch before saving"
+	case errors.Is(err, api.ErrBranchRequired):
+		status, code, message = http.StatusBadRequest, "INVALID_REQUEST", err.Error()
 	case errors.Is(err, api.ErrUnknownStoreID), validation.IsBadRequestError(err), validation.IsBadRecordError(err):
 		status, code, message = http.StatusBadRequest, "INVALID_REQUEST", "invalid project query request"
 	case errors.Is(err, os.ErrNotExist), errors.Is(err, api.ErrQueryNotFound):

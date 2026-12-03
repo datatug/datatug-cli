@@ -243,7 +243,7 @@ func TestNonGitEnvironmentDiscoveryRefusesInvalidOrUnverifiableReads(t *testing.
 	gitRoot, _ := setupTestGitProject(t, "git-needs-branch")
 	configureBranchReadTest(t, "git-needs-branch", gitRoot)
 	rows, err = LocalProjectEnvironments(context.Background(), dto.ProjectRef{StoreID: LocalStoreID, ProjectID: "git-needs-branch"}, "")
-	require.ErrorContains(t, err, "branch is required")
+	require.ErrorIs(t, err, ErrBranchRequired)
 	require.Nil(t, rows)
 }
 
@@ -283,7 +283,7 @@ func TestNonGitEnvironmentDiscoveryRejectsNewGitState(t *testing.T) {
 				require.ErrorAs(t, err, &refusal)
 				require.Equal(t, "TEMPORARILY_UNAVAILABLE", refusal.Code)
 			} else {
-				require.ErrorContains(t, err, "branch is required")
+				require.ErrorIs(t, err, ErrBranchRequired)
 			}
 			require.Nil(t, rows, "new or unverifiable Git state needs branch admission")
 		})

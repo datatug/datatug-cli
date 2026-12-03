@@ -1,8 +1,10 @@
 package commands
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,9 +12,9 @@ import (
 )
 
 // TestValidateReportsAndRenderRepairsEnvironmentsSummaryDrift covers #659:
-// validate reports a project file whose environments summary has drifted
-// from the environments folder, and render (a store of the project file)
-// repairs it.
+// validate warns about a project file whose environments summary has drifted
+// from the environments folder (without failing), and render (a store of the
+// project file) repairs it.
 func TestValidateReportsAndRenderRepairsEnvironmentsSummaryDrift(t *testing.T) {
 	dir := t.TempDir()
 	initCmd := initCommand()
@@ -31,10 +33,17 @@ func TestValidateReportsAndRenderRepairsEnvironmentsSummaryDrift(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(envDir, "qa.env.json"), []byte(`{"id":"qa","title":"QA","dbServers":[]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	var logged bytes.Buffer
+	log.SetOutput(&logged)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	err := validateProject(dir)
-	if err == nil || !strings.Contains(err.Error(), "environments summary") || !strings.Contains(err.Error(), "datatug render --dir "+dir) {
-		t.Fatalf("drift not reported with a hint: %v", err)
+	if err != nil {
+		t.Fatalf("drift failed validation: %v", err)
 	}
+	if out := logged.String(); !strings.Contains(out, "WARNING: project file environments summary does not match the environments folder") || !strings.Contains(out, "datatug render --dir "+dir) {
+		t.Fatalf("drift not reported with a hint: %s", out)
+	}
+	logged.Reset()
 	old := renderInitProject
 	t.Cleanup(func() { renderInitProject = old })
 	renderInitProject = func(v *renderCommand) error {
@@ -46,6 +55,9 @@ func TestValidateReportsAndRenderRepairsEnvironmentsSummaryDrift(t *testing.T) {
 	}
 	if err = validateProject(dir); err != nil {
 		t.Fatalf("after render: %v", err)
+	}
+	if strings.Contains(logged.String(), "WARNING") {
+		t.Fatalf("drift reported after render: %s", logged.String())
 	}
 }
 

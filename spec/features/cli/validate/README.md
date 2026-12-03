@@ -52,7 +52,7 @@ Validation logic MUST be delegated to `project.Validate()` on the loaded `datatu
 
 #### REQ: environments-summary-in-sync
 
-After `project.Validate()` succeeds, `datatug validate` MUST check that the `environments` summary of `datatug-project.json` matches the folder `environments` (`filestore.CheckProjectEnvironmentsSummary`; the rule is owned by datatug-core, see [the environments summary](../scan/README.md#the-environments-summary)): the same environments, archived ones included, with the same ids, titles and order. A summary that differs MUST fail validation with one error that names what the summary lists, what the folder holds, and the repair: `datatug render --dir <dir>`, which stores the project file again.
+After `project.Validate()` succeeds, `datatug validate` MUST check that the `environments` summary of `datatug-project.json` matches the folder `environments` (`filestore.CheckProjectEnvironmentsSummary`; the rule is owned by datatug-core, see [the environments summary](../scan/README.md#the-environments-summary)): the same environments, archived ones included, with the same ids, titles and order. A summary that differs MUST be reported with one `WARNING:` line on stderr that names what the summary lists, what the folder holds, and the repair: `datatug render --dir <dir>`, which stores the project file again. It MUST NOT fail validation: the summary is derived data that the next store of the project file rebuilds, and projects made before it existed have none, so failing would break every CI that runs `validate` (e.g. `datatug/datatug-action`) on upgrade. A check that cannot run (the folder cannot be read) MUST fail validation.
 
 #### REQ: first-failure-wins
 
@@ -109,11 +109,11 @@ A project with a known structural error exits non-zero, and the error is describ
 
 In a repo-root layout with three projects where the second is invalid, `datatug validate` validates the first, fails on the second, and does NOT attempt to validate the third.
 
-### AC: drifted-environments-summary-fails
+### AC: drifted-environments-summary-warns
 
 **Requirements:** validate#req:environments-summary-in-sync
 
-A project whose folder `environments` holds an environment its `datatug-project.json` summary does not list exits non-zero, with an error that names `datatug render --dir <dir>`; after `datatug render`, the same project validates.
+A project whose folder `environments` holds an environment its `datatug-project.json` summary does not list exits `0` with a `WARNING:` line on stderr that names `datatug render --dir <dir>`; after `datatug render`, the same project validates with no warning.
 
 ## Open Questions
 

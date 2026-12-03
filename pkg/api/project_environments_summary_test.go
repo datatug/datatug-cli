@@ -77,3 +77,24 @@ func TestProjectSummaryListsEnvironmentsWrittenByTheAgent(t *testing.T) {
 		t.Fatal("unrelated metadata lost")
 	}
 }
+
+// TestAddProjectSourceSummarizesTheEnvironmentItMakes covers the store write
+// path of #659 (db add, demo install, demo factories): an environment made by
+// AddProjectSource is listed by the project file's environments summary.
+func TestAddProjectSourceSummarizesTheEnvironmentItMakes(t *testing.T) {
+	ctx := context.Background()
+	dir, store := sourceProject(t)
+	if _, err := AddProjectSource(ctx, store, dir, ProjectSourceRequest{Environment: "local", ID: "shop", SQLitePath: sourceFile(t, "shop.sqlite")}); err != nil {
+		t.Fatal(err)
+	}
+	file, err := filestore.LoadProjectFile(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body, _ := json.Marshal(file.Environments); string(body) != `[{"id":"local"}]` {
+		t.Fatalf("summary %s", body)
+	}
+	if err = filestore.CheckProjectEnvironmentsSummary(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+}

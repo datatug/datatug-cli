@@ -93,12 +93,16 @@ func validateProject(projDir string) (err error) {
 	}
 
 	// The project file's environments summary is what a project summary
-	// lists (#659); it must match the environments folder.
+	// lists (#659); it should match the environments folder. It is derived
+	// data that the next store of the project file rebuilds, and projects
+	// made before #659 have none, so drift is reported as a warning rather
+	// than failing validation (and every CI that runs it) on upgrade.
 	if err = validateEnvironmentsSummary(ctx, v.ProjectDir); err != nil {
-		if errors.Is(err, datatug.ErrEnvironmentsSummaryDrift) {
-			return fmt.Errorf("DataTug project is not valid: %w (`datatug render --dir %s` stores it again)", err, v.ProjectDir)
+		if !errors.Is(err, datatug.ErrEnvironmentsSummaryDrift) {
+			return fmt.Errorf("failed to check the environments summary of [%s]: %w", v.ProjectDir, err)
 		}
-		return fmt.Errorf("failed to check the environments summary of [%s]: %w", v.ProjectDir, err)
+		log.Printf("WARNING: %v (`datatug render --dir %s` stores it again)", err, v.ProjectDir)
+		err = nil
 	}
 
 	log.Println("DataTug project is valid.")

@@ -57,7 +57,7 @@ require (
 	github.com/dal-go/dalgo2typesense v0.0.0-20261028075318-b1ba445d3434
 	github.com/dal-go/record v0.1.5
 	github.com/datatug/cliformat v0.0.8
-	github.com/datatug/datatug-core v0.144.9-0.20261203193747-1784d30b7365
+	github.com/datatug/datatug-core v0.144.9-0.20261203194941-a2df663619cf
 	github.com/datatug/sql2csv v0.0.3
 	github.com/duckdb/duckdb-go/v2 v2.10504.0
 	github.com/go-git/go-billy/v5 v5.9.1

@@ -106,11 +106,7 @@ Exit codes: 0 completed, 1 failed or not valid, 2 usage, 130 interrupted.`,
 // live status on a terminal, then diagnostics and a summary on stderr, or
 // the final status as JSON on stdout.
 func runPipelineCommand(cmd *cobra.Command, start func(context.Context) (*pipelines.Run, error)) error {
-	parent := cmd.Context()
-	if parent == nil {
-		parent = context.Background()
-	}
-	ctx, _, stop := interruptContext(parent)
+	ctx, _, stop := interruptContext(pipelinesContext(cmd))
 	defer stop()
 	run, err := start(ctx)
 	if err != nil {

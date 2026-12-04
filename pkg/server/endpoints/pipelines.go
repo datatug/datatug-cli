@@ -145,9 +145,9 @@ func pipelinesWorkspace(r *http.Request, environment, securityContextID string) 
 	if !ok {
 		return nil, newNotFound("unknown project")
 	}
-	// A validation or a pipe test resolves what the project already has: it
-	// fetches nothing and clones nothing (an import or a run does).
-	options := pipelines.Options{OfflineChecks: true, Registry: pipelineRegistry, AllowLocalGit: pipelineLocalGit, Queries: serverQueryRunner{project: project, environment: environment,
+	// A server resolves what the project already has: it fetches and clones
+	// only to import or search, which a person asks for.
+	options := pipelines.Options{FetchOnlyToImport: true, Registry: pipelineRegistry, AllowLocalGit: pipelineLocalGit, Queries: serverQueryRunner{project: project, environment: environment,
 		securityContextID: securityContextID, agent: isAgentRequest(r)}}
 	// What may run with permissions is the operator's list for this project,
 	// never nil here: a server takes no grants from a request.
@@ -549,7 +549,13 @@ func pipesTestHandler(w http.ResponseWriter, r *http.Request) {
 	var result *pipelines.TestResult
 	workspace, err := pipelinesWorkspace(r, "", "")
 	if err == nil {
-		result, err = workspace.TestPipes(r.Context(), r.URL.Query().Get("id"), nil, nil)
+		// The processes of a test stop with the server, as those of a run.
+		var ctx context.Context
+		var done func()
+		if ctx, done, err = pipelineRuns.Track(r.Context()); err == nil {
+			defer done()
+			result, err = workspace.TestPipes(ctx, r.URL.Query().Get("id"), nil, nil)
+		}
 	}
 	writeContractResponse(w, r, pipelinesError(err), result)
 }
@@ -736,20 +742,23 @@ type pipelineRunsResponse struct {
 
 func pipelineRunsListHandler(w http.ResponseWriter, r *http.Request) {
 	response := pipelineRunsResponse{Runs: []pipelines.RunStatus{}}
-	_, err := pipelinesWorkspace(r, "", "")
+	workspace, err := pipelinesWorkspace(r, "", "")
 	if err == nil {
-		response.Runs = pipelineRuns.ListProject(r.URL.Query().Get("project"), pathParam(r, "id"))
+		response.Runs = pipelineRuns.ListProject(r.URL.Query().Get("project"), pathParam(r, "id"), workspace.Access())
 	}
 	writeContractResponse(w, r, err, response)
 }
 
 // runOf is the run the request names, of the project and pipeline it names.
 func runOf(r *http.Request) (*pipelines.Run, error) {
-	if _, err := pipelinesWorkspace(r, "", ""); err != nil {
+	workspace, err := pipelinesWorkspace(r, "", "")
+	if err != nil {
 		return nil, err
 	}
+	// A run of another session is not this session's to see: its rows were
+	// read under other policies.
 	run, err := pipelineRuns.Get(pathParam(r, "run"))
-	if err != nil || run.PipelineID() != pathParam(r, "id") || run.Project() != r.URL.Query().Get("project") {
+	if err != nil || run.PipelineID() != pathParam(r, "id") || run.Project() != r.URL.Query().Get("project") || !run.MayRead(workspace.Access()) {
 		return nil, newNotFound("no such run; the server keeps the latest runs since it started")
 	}
 	return run, nil

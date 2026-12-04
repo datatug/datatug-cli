@@ -29,17 +29,24 @@ project, runs with previews and logs, and pipeline datasets. The same JSON shape
     user's files, reach the network and start other processes. Allow only pipes whose code you have
     read, as you would before running them yourself. An entry narrowed to a path trusts whatever is
     at that path, now and after it changes (`POST /pipes/import` does not write over an allowed path;
-    a `git pull` or another editor can).
+    a `git pull` or another editor can). The path is matched as written, not with symbolic links
+    resolved: if `pipes/score` is a link to a folder outside the project, `executable:pipes/score`
+    allows what that folder holds.
   - **Grants come from the operator only, never from a document of the project.** A node of a
     `pipeline.yaml` (or of the pipeline file of a composite pipe) that writes `grants:` does not
     validate (`E_PERMISSION` on the node, path `nodes.<id>.grants`), so it is neither saved as clean
-    nor run. The grants of a pipe test file are ignored.
+    nor run. The grants of a pipe test file are ignored, and a test whose files write grants does not
+    run.
   - Every allowed pipe is judged on its own: an entry grants that pipe what its manifest declares and
     nothing to the other nodes of the pipeline. The `std:` pipes whose permissions follow from their
     parameters (`std:file-source`, `std:file-sink`, `std:http-source`) do not run on a server; on the
     command line they run with `--grant`.
-  - Processes get an explicit, minimal environment (`PATH`, `HOME`, `LANG`, `TMPDIR`); the variables
-    and secrets of the server are not passed on.
+  - **No variable of the server's environment and no secret is passed to a pipe.** The operator
+    configures none in this version. A process gets `PATH`, `HOME`, `LANG` and `TMPDIR` only; a variable
+    its manifest declares (`permissions.environment`) has no value, and `{$env: ...}` and
+    `{$secret: ...}` bindings do not resolve, so a pipe that needs a secret does not run on a server.
+    This governs what DataTug hands over, not what the process can reach: it is not sandboxed and can
+    read whatever the server user can, the server's own process environment included.
   - Rows of a pipeline dataset are read only under the session that wrote it (see
     [Pipeline datasets](#pipeline-datasets)).
   - Query nodes read through the path of `POST /exec/run_query`: the session, policies and labels of
@@ -199,16 +206,21 @@ Reads the registry index (the server fetches it; no project content is sent).
 ### POST /pipes/validate?id=&id=
 
 No body. Validates the named project pipes, or all. `{"ok": false, "pipes": {"mask-email": Validation, "lowercase": Validation}}`.
+It fetches nothing (see below).
 
 ### POST /pipes/test?id= (not for agents)
 
 No body. Runs the test files of one project pipe, or of all, under the same rules as a run: a case
 whose target needs a permission runs only when the operator allowed that pipe, and gets what its
-manifest declares; the `grants:` of the test file are ignored; no variable or secret of the server is
-passed. A case that does not run is `{"status": "not run", "passed": false, "failures": [{"message": "..."}]}`
-with the reason. The
-target of a case must lie in the project, and a test on the server does not read or write project
-data (`builtin:datatug/*` pipes). Tests resolve offline: they fetch nothing.
+manifest declares; no variable or secret of the server is passed. A case does not run when a file it
+tests (a pipeline file, the pipeline file of a composite, at any depth) writes `grants:`: it is
+`{"status": "not run", "passed": false, "failures": [{"message": "..."}]}` with the reason. A case is
+compiled before it runs, with the grants and inputs of the run; a case that does not compile (a
+binding that does not resolve, a parameter out of range) is judged from that compile without running:
+`{"status": "failed", "error": "<code>"}`, passed only when the case expects that failure. The target of
+a case must lie in the project, and a test on the server does not read or write project data
+(`builtin:datatug/*` pipes). Tests fetch nothing. At most 2 tests run at once (429 `TOO_MANY_RUNS`), each
+keeps at most 10,000 items of an output, and they stop, with their processes, when the server shuts down.
 `{"passed": 3, "failed": 0, "files": 1, "results": [{"file": "pipes/lowercase/tests/lowercase.test.yaml", "name": "ascii", "line": 4, "passed": true, "durationMs": 1, "status": "passed"}]}`;
 a failed case has `error` or `failures: [{port?, message, diff?}]`.
 
@@ -356,9 +368,12 @@ When `ok`, `plan` is the compiled plan of the engine: `{spec, target, inputs, ou
 nodes: {<id>: {pipe, resolved, pipeId, version, adapter, implementation, language?, location, parameters,
 enabledInputs, enabledOutputs}}, edges: [{from, to, mediaType, conversion}], warnings}`. Validation is
 cheap (it runs nothing and reads no database); call it on every edit, debounced. A node whose pipe the
-operator has not allowed is an error `E_PERMISSION` with `node` set and the flag in `hint`. A validation
-fetches nothing and clones nothing: a pipe that is not in the project, the cache or the lockfile is
-reported as not found until it is imported (a save and a run resolve it).
+operator has not allowed is an error `E_PERMISSION` with `node` set and the flag in `hint`.
+
+**A server fetches only to import or search.** A validation, a contract, the library, a save, a run and
+a test resolve references from the project, the cache and the lockfile only: they fetch nothing, clone
+nothing and read no remote registry index. A pipe that is not there is reported as not found (or
+"network access is disabled") until it is imported with `POST /pipes/import`.
 
 ### Allowed pipes
 
@@ -374,9 +389,10 @@ datatug serve --allow-pipes=r,python:pipes/score/score.py
   `r`, `node`, and the implementation types `executable` and `http`. Anything else is refused at
   startup. (There is no `duckdb` or `shell` runtime in OpenFlange: a shell script is an `executable`
   pipe, and the DuckDB pipes are DataTug builtins that need no entry.)
-- An allowed pipe gets **exactly the permissions its manifest declares** (a process, the declared
-  network hosts, the declared file paths) and nothing more; the other nodes of the pipeline get none of
-  them. Once it runs a process, nothing confines that process (see Capabilities above). A pipe that is not on the list and needs a
+- An allowed pipe is granted the permissions its manifest declares (a process, the declared network
+  hosts, the declared file paths), except variables and secrets, which have no value on a server; the
+  other nodes of the pipeline get none of them. These grants are what OpenFlange checks before the
+  process starts, not a limit on it: once it runs, nothing confines it (see Capabilities above). A pipe that is not on the list and needs a
   permission does not run: the run is refused before anything starts (403, `E_PERMISSION`, with the
   node and the flag that would allow it). An `http` pipe needs its own entry.
 - Entries only add. `python` covers every Python pipe, so `python,python:pipes/score` is the same as
@@ -425,7 +441,10 @@ added beside `entries`, without changing what exists.
 ## Runs
 
 A run lives in the memory of the server: the latest 50 are kept, at most 8 run at once, and a restart
-forgets them. It does not end when the request that started it ends. A run lasts at most one hour:
+forgets them. It does not end when the request that started it ends. **A run belongs to the session
+that started it**: only that session (the same principal and policies) or the local owner of the
+project lists it, reads its status, previews and logs, or cancels it; to another session it is 404. A
+run started with no session is the owner's alone. A run lasts at most one hour:
 then it is cancelled. When the server shuts down (Ctrl+C, SIGTERM, `--idle-timeout`) its runs are
 cancelled; cancelling a run stops the processes its pipes started, with their children (the process
 group). A preview keeps an item above 64 KiB as `{"$truncated": true, "bytes": n}` only, and a run
@@ -488,7 +507,7 @@ state is not yet `cancelled`). Cancelling an ended run changes nothing.
 
 ### GET /pipelines/:id/runs
 
-`{"runs": [RunStatus, ...]}`, newest first.
+`{"runs": [RunStatus, ...]}`, newest first: the runs this session reads.
 
 ### GET /pipelines/:id/runs/:run/preview?node=&direction=&port= (not for agents)
 

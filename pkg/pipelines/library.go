@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"
@@ -34,6 +35,7 @@ type SearchQuery struct {
 
 // Search searches the registry index.
 func (w *Workspace) Search(ctx context.Context, q SearchQuery) (*RegistrySearch, error) {
+	defer w.fetching()()
 	index, err := w.loadIndex(ctx)
 	if err != nil {
 		return nil, err
@@ -61,6 +63,7 @@ func (w *Workspace) Import(ctx context.Context, req ImportRequest) (*ImportResul
 	if _, _, _, ok := registry.SplitRef(req.Reference); !ok {
 		return nil, errs.New(errs.Ref, "%q is not a registry reference", req.Reference).WithHint("a registry pipe is `<publisher>/<name>`, optionally with `@<range>`")
 	}
+	defer w.fetching()()
 	var warnings []string
 	w.resolver.Warn = func(msg string) { warnings = append(warnings, w.scrub(msg)) }
 	defer func() { w.resolver.Warn = nil }()
@@ -176,7 +179,6 @@ func (w *Workspace) TestPipes(ctx context.Context, id string, grants []string, o
 	} else if _, err := os.Stat(target); err != nil {
 		return &TestResult{Results: []TestCase{}}, nil
 	}
-	defer w.offlineCheck()()
 	files, err := pipetestDiscover(target)
 	if err != nil {
 		return nil, err
@@ -188,7 +190,8 @@ func (w *Workspace) TestPipes(ctx context.Context, id string, grants []string, o
 		}
 		return c
 	}
-	options := pipetest.Options{Registry: w.Engine.Registry, Resolver: w.Engine.Resolver, EvalExpr: openflange.EvalExpr}
+	// A test keeps at most MaxTestItems items of each output in memory.
+	options := pipetest.Options{Registry: w.Engine.Registry, Resolver: w.Engine.Resolver, EvalExpr: openflange.EvalExpr, MaxItems: MaxTestItems}
 	out := &TestResult{Results: []TestCase{}}
 	var loadErrs errs.List
 	for _, path := range files {
@@ -200,8 +203,8 @@ func (w *Workspace) TestPipes(ctx context.Context, id string, grants []string, o
 		out.Files++
 		for _, c := range f.Tests {
 			var r pipetest.Result
-			if refusal := w.grantTestCase(ctx, f, c, granted); refusal != "" {
-				r = pipetest.Result{File: f.Path, Name: c.Name, Line: c.Line, Status: "not run", Failures: []pipetest.Failure{{Message: refusal}}}
+			if judged := w.grantTestCase(ctx, f, c, granted); judged != nil {
+				r = *judged
 			} else {
 				r = pipetest.RunFile(ctx, &pipetest.File{Path: f.Path, Pipe: f.Pipe, Tests: []*pipetest.Case{c}}, options)[0]
 			}
@@ -223,6 +226,9 @@ func (w *Workspace) TestPipes(ctx context.Context, id string, grants []string, o
 	return out, nil
 }
 
+// MaxTestItems is the number of items a pipe test keeps of each output.
+const MaxTestItems = 10_000
+
 // Seams for tests.
 var (
 	osGetwd          = os.Getwd
@@ -239,47 +245,102 @@ func testTarget(f *pipetest.File) string {
 }
 
 // grantTestCase replaces the grants of a test case with what this host
-// grants, and says why the case does not run, if it does not. A case that
-// does not compile is left to the test run, which reports why.
-func (w *Workspace) grantTestCase(ctx context.Context, f *pipetest.File, c *pipetest.Case, granted manifest.Permissions) string {
+// grants and judges the case before it runs: it returns the result of a case
+// that does not run, or nil. It fails closed. A case runs only when its
+// documents write no grants (judged from the files, before anything
+// compiles) and a compile with the inputs of the real run succeeds; a case
+// that does not compile is judged from that compile, and nothing of it runs.
+// The test runner compiles once more, with the environment of the host (it
+// takes no other): the grants decide what that compile may read, and on a
+// server they grant no `environment` and no secret, so it reads none.
+func (w *Workspace) grantTestCase(ctx context.Context, f *pipetest.File, c *pipetest.Case, granted manifest.Permissions) *pipetest.Result {
 	c.Grants = granted
 	target := testTarget(f)
 	dir := filepath.Dir(f.Path)
 	server := w.opts.AllowPipes != nil
 	if server && filepath.IsAbs(target) && !w.inProject(target) {
-		return "the pipe under test lies outside the project; a test on this host tests a pipe of the project"
+		return notRun(f, c, "the pipe under test lies outside the project; a test on this host tests a pipe of the project")
 	}
-	o := openflange.CompileOptions{Params: c.Parameters, BaseDir: dir, ValidateOnly: true, Trusted: true, Env: deny, Secrets: deny}
+	if found := targetGrants(target); len(found) > 0 {
+		return notRun(f, c, w.scrub(found[0].Message)+"; "+grantsHint)
+	}
+	o := openflange.CompileOptions{Params: c.Parameters, BaseDir: dir, Batch: c.Batch, Env: os.LookupEnv, Secrets: os.LookupEnv}
+	for name, in := range c.Inputs {
+		if in.Disconnected {
+			o.DisconnectedInputs = append(o.DisconnectedInputs, name)
+		}
+	}
+	for name, out := range c.Expect.Outputs {
+		if out.Disabled {
+			o.DisabledOutputs = append(o.DisabledOutputs, name)
+		}
+	}
+	if server {
+		// What the operator allows, judged on the plan of every node.
+		o.Env, o.Secrets = deny, deny
+		judged := o
+		judged.Trusted, judged.ValidateOnly = true, true
+		plan, err := w.Engine.Compile(ctx, target, judged)
+		if err != nil {
+			return w.compileFailure(f, c, err)
+		}
+		if refusal := serverTestRefusal(plan); refusal != "" {
+			return notRun(f, c, refusal)
+		}
+		if granted, err = w.grantsOfPlan(plan); err != nil {
+			return notRun(f, c, w.scrub(errs.Flatten(err, errs.Permission)[0].Message))
+		}
+		c.Grants = granted
+	}
+	o.Grants = c.Grants.Rebase(dir)
 	plan, err := w.Engine.Compile(ctx, target, o)
 	if err != nil {
-		c.Grants = manifest.Permissions{}
-		return ""
+		return w.compileFailure(f, c, err)
 	}
-	found := append(targetGrants(target), nestedGrants(plan)...)
-	if len(found) > 0 {
-		return w.scrub(found[0].Message) + "; " + grantsHint
+	if found := nestedGrants(plan); len(found) > 0 {
+		return notRun(f, c, w.scrub(found[0].Message)+"; "+grantsHint)
 	}
-	if !server {
-		return ""
-	}
+	return nil
+}
+
+// serverTestRefusal says why a test does not run on a server: it uses a pipe
+// that reads or writes project data.
+func serverTestRefusal(plan *pipeline.Plan) string {
 	refusal := ""
 	plan.Walk(func(_ string, n *pipeline.Node) {
 		if refusal == "" && n.Manifest != nil && strings.HasPrefix(n.Pipe, "builtin:datatug/") {
 			refusal = fmt.Sprintf("the test uses %s; a pipe test on this host does not read or write project data", n.Pipe)
 		}
 	})
-	if refusal != "" {
-		return refusal
+	return refusal
+}
+
+// notRun is the result of a case that does not run, and why.
+func notRun(f *pipetest.File, c *pipetest.Case, reason string) *pipetest.Result {
+	return &pipetest.Result{File: f.Path, Name: c.Name, Line: c.Line, Status: "not run", Failures: []pipetest.Failure{{Message: reason}}}
+}
+
+// compileFailure judges a case whose target does not compile, as the test
+// runner judges it (a failed status, the expected error), without running it.
+func (w *Workspace) compileFailure(f *pipetest.File, c *pipetest.Case, err error) *pipetest.Result {
+	r := &pipetest.Result{File: f.Path, Name: c.Name, Line: c.Line, Status: "failed", Error: string(errs.CodeOf(err))}
+	found := errs.Flatten(err, errs.Runtime)
+	lines := make([]string, 0, len(found))
+	for _, e := range found {
+		lines = append(lines, "  "+string(e.Code)+": "+w.scrub(e.Message))
 	}
-	allowed, err := w.grantsOfPlan(plan)
-	if err != nil {
-		return w.scrub(errs.Flatten(err, errs.Permission)[0].Message)
+	diff := strings.Join(lines, "\n")
+	switch {
+	case c.Expect.Status != "failed": // Load sets it: completed by default
+		r.Failures = append(r.Failures, pipetest.Failure{Message: fmt.Sprintf("expected status %s, got failed", c.Expect.Status), Diff: diff})
+	case c.Expect.ErrorCode != "" && !slices.ContainsFunc(found, func(e *errs.Error) bool {
+		return string(e.Code) == c.Expect.ErrorCode && (c.Expect.ErrorNode == "" || e.Node == c.Expect.ErrorNode) &&
+			(c.Expect.ErrorPort == "" || e.Port == c.Expect.ErrorPort)
+	}):
+		r.Failures = append(r.Failures, pipetest.Failure{Message: fmt.Sprintf("expected error code %s, got %s", c.Expect.ErrorCode, r.Error), Diff: diff})
 	}
-	// Explicitly no environment and no secret: the test runner would read
-	// them from the environment of the server.
-	allowed.Environment, allowed.Secrets = nil, nil
-	c.Grants = allowed
-	return ""
+	r.Passed = len(r.Failures) == 0
+	return r
 }
 
 // inProject reports whether a path lies inside the project folder, symbolic

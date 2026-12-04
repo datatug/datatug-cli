@@ -12,6 +12,7 @@ import (
 
 	"github.com/datatug/datatug-cli/pkg/meaninglabelsfile"
 	"github.com/datatug/datatug-cli/pkg/pipelines"
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -423,4 +424,15 @@ func TestPipesSearchAndImport(t *testing.T) {
 	_, _, code = runCLI(t, "", "pipe", "import", "acme/lowercase", "--project", "no-such-project")
 	assert.Equal(t, exitCodeUsage, code)
 	assert.Equal(t, "x", lastSegment("x"))
+}
+
+// Ctrl+C stops `pipe test` through its own path, as `pipeline run`: the
+// processes the tests started stop with them.
+func TestPipeTestStopsOnInterrupt(t *testing.T) {
+	pipelinesProject(t, nil)
+	_, stopped := fakeInterrupt(t, os.Interrupt)
+	_, stderr, code := pipelinesCLI(t, "pipe", "test", "lowercase", "--grant", "subprocess")
+	assert.Equal(t, 0, code, stderr)
+	assert.True(t, *stopped, "the tests ran under the interrupt context")
+	assert.Equal(t, context.Background(), pipelinesContext(&cobra.Command{}))
 }

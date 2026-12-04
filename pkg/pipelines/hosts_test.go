@@ -34,9 +34,9 @@ func TestHostsSeeRunsProblemsAndDefaultOutput(t *testing.T) {
 	assert.Equal(t, "proj", run.Project())
 
 	// Runs are listed per project and pipeline.
-	require.Len(t, k.m.ListProject("proj", "rows"), 1)
-	assert.Empty(t, k.m.ListProject("other", "rows"))
-	assert.Empty(t, k.m.ListProject("proj", "other"))
+	require.Len(t, k.m.ListProject("proj", "rows", Access{Operator: true}), 1)
+	assert.Empty(t, k.m.ListProject("other", "rows", Access{Operator: true}))
+	assert.Empty(t, k.m.ListProject("proj", "other", Access{Operator: true}))
 
 	// Findings carry the node and the port their path names.
 	problems := Problems(errs.New(errs.Ref, "no such output").WithPath("nodes.mask.inputs.email.from"))

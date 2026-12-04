@@ -49,7 +49,7 @@ func TestValidationDoesNotFetch(t *testing.T) {
 		http.NotFound(w, nil)
 	}))
 	defer server.Close()
-	k := newKit(t, Options{Registry: server.URL + "/index.json", OfflineChecks: true})
+	k := newKit(t, Options{Registry: server.URL + "/index.json", FetchOnlyToImport: true})
 	for _, ref := range []string{server.URL + "/pipes/remote", "acme/remote", "git:" + server.URL + "/repo.git#main:pipes/x"} {
 		text := "spec: openflange.org/pipeline/v0.1\nnodes:\n  r: {pipe: \"" + ref + "\"}\n"
 		v := k.w.Validate(ctx, "x", ValidateRequest{YAML: &text})

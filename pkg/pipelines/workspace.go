@@ -19,6 +19,7 @@ import (
 	"github.com/datatug/datatug-core/pkg/storage"
 	openflange "github.com/openflange/openflange-go"
 	"github.com/openflange/openflange-go/adapter"
+	execadapter "github.com/openflange/openflange-go/adapter/exec"
 	"github.com/openflange/openflange-go/errs"
 	"github.com/openflange/openflange-go/manifest"
 	"github.com/openflange/openflange-go/pipeline"
@@ -86,11 +87,12 @@ type Options struct {
 	// Env resolves `{$env: NAME}` bindings. Nil means none is set.
 	Env func(name string) (string, bool)
 
-	// OfflineChecks makes a validation that is not part of a save, and the
-	// tests of pipes, resolve references only from the cache and the
-	// lockfile: they fetch nothing, clone nothing and read no remote registry
-	// index. A server sets it: those routes need no write capability.
-	OfflineChecks bool
+	// FetchOnlyToImport resolves references only from the project, the
+	// cache and the lockfile, except within Import and Search: nothing else
+	// fetches, clones or reads a remote registry index (not a validation, a
+	// contract, the library, a save, a run or a test). A server sets it: it
+	// fetches only when asked to import or search.
+	FetchOnlyToImport bool
 
 	// AllowLocalGit accepts a registry pipe distributed from a file://
 	// repository of this machine. It is for tests and local fixtures; a host
@@ -112,19 +114,24 @@ type Workspace struct {
 	// drafts maps the folder of a draft under validation to the folder of the
 	// pipeline it stands for.
 	drafts map[string]string
-	// noFetch is set while a check resolves offline (Options.OfflineChecks).
+	// noFetch is set while the workspace fetches nothing
+	// (Options.FetchOnlyToImport).
 	noFetch bool
 }
 
-// offlineCheck makes the resolver fetch nothing until the returned function
-// is called, on a host that checks offline.
-func (w *Workspace) offlineCheck() (restore func()) {
-	if !w.opts.OfflineChecks {
-		return func() {}
+// fetching lets the resolver fetch, as the host otherwise allows, until the
+// returned function is called: an import or a search.
+func (w *Workspace) fetching() (restore func()) {
+	w.resolver.AllowNetwork, w.resolver.Offline, w.noFetch = !w.opts.Offline, w.opts.Offline, false
+	return w.noFetching
+}
+
+// noFetching makes the resolver fetch nothing, on a host that fetches only
+// to import (Options.FetchOnlyToImport).
+func (w *Workspace) noFetching() {
+	if w.opts.FetchOnlyToImport {
+		w.resolver.AllowNetwork, w.resolver.Offline, w.noFetch = false, true, true
 	}
-	allow, offline := w.resolver.AllowNetwork, w.resolver.Offline
-	w.resolver.AllowNetwork, w.resolver.Offline, w.noFetch = false, true, true
-	return func() { w.resolver.AllowNetwork, w.resolver.Offline, w.noFetch = allow, offline, false }
 }
 
 // userCacheDir is a seam for tests.
@@ -162,6 +169,14 @@ func Open(project Project, o Options) (*Workspace, error) {
 	if err := registerBuiltins(w); err != nil {
 		return nil, err
 	}
+	if o.AllowPipes != nil {
+		// A process a server starts sees the base variables only (PATH,
+		// HOME, LANG, TMPDIR): a variable a pipe declares has no value
+		// there, because the operator configures none in this version.
+		server := execadapter.New()
+		server.Environ = serverEnviron
+		w.Engine.Registry.Register(server)
+	}
 	lock, err := resolve.LoadLock(w.LockPath())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		// The finding names the file inside the project, never the folder of the host.
@@ -184,8 +199,12 @@ func Open(project Project, o Options) (*Workspace, error) {
 		Index: func(ctx context.Context) (*registry.Index, error) { return w.loadIndex(ctx) },
 	}
 	w.Engine.Resolver = projectResolver{w: w}
+	w.noFetching()
 	return w, nil
 }
+
+// Access is the session the workspace reads and runs under.
+func (w *Workspace) Access() Access { return w.opts.Access }
 
 // LockPath is the project's OpenFlange lockfile, in the project root.
 func (w *Workspace) LockPath() string { return filepath.Join(w.Project.Dir, resolve.LockFileName) }
@@ -432,6 +451,19 @@ func (w *Workspace) allowedGrants(ctx context.Context, target string, o openflan
 	return w.grantsOfPlan(plan)
 }
 
+// serverEnviron is the environment of a process a server starts: its base
+// variables, which the exec adapter passes on, and nothing a pipe declares.
+func serverEnviron() []string {
+	var out []string
+	for _, kv := range os.Environ() {
+		name, _, _ := strings.Cut(kv, "=")
+		if slices.Contains([]string{"PATH", "HOME", "LANG", "TMPDIR"}, name) {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
 // grantsOfPlan judges every node of a plan, nested ones too, against the
 // operator's allow-list: what its pipe declares and what follows from its
 // parameters. A node is granted only what its own pipe needs, so the run-wide
@@ -459,6 +491,11 @@ func (w *Workspace) grantsOfPlan(plan *pipeline.Plan) (manifest.Permissions, err
 		}
 		grants = grants.Union(pipeline.RequiredPermissions(n.Manifest).Rebase(n.Manifest.Dir))
 	})
+	// A server passes on no secret: the operator configures none in this
+	// version (a pipe that needs one does not compile), and the test runner
+	// would read them from the server's environment. A declared variable is
+	// granted, and has no value there (serverEnviron).
+	grants.Secrets = nil
 	if len(refused) > 0 {
 		return grants, refused
 	}

@@ -53,6 +53,6 @@ func TestEmailExamplePipesRunUnchanged(t *testing.T) {
 
 	tests, err := k.w.TestPipes(context.Background(), "", nil, nil)
 	require.NoError(t, err)
-	assert.Zero(t, tests.Failed)
+	assert.Zero(t, tests.Failed, "%+v", tests.Results)
 	assert.Positive(t, tests.Passed)
 }

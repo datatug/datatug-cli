@@ -94,7 +94,7 @@ func TestAllowedPipesNoticeAndConfigCommand(t *testing.T) {
 	notice := allowedPipesNotice(allowed, map[string]string{"shop": project})
 	assert.True(t, notice.warn)
 	assert.Equal(t, "--allow-pipes: these pipes are not sandboxed: a process they start runs as the user who runs this server, with all of that user's authority "+
-		"(files, network, other processes); their manifests only say what they ask for. An entry narrowed to a path trusts whatever is at that path:\n"+
+		"(files, network, other processes); their manifests only say what they ask for, and no variable or secret of this server is passed to them. An entry narrowed to a path trusts whatever is at that path:\n"+
 		"    node (all projects; --allow-pipes)\n"+
 		"    r (all projects; "+settingsFile+":7)\n"+
 		"    python:pipes/a (project "+project+" only; "+settingsFile+":10)\n"+

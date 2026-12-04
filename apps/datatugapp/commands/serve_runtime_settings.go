@@ -109,6 +109,6 @@ func allowedPipesNotice(config pipeallow.Config, served map[string]string) serve
 			pipeallow.FlagName + " or server.allowPipes in " + dtconfig.GetConfigFilePath() + ")"}
 	}
 	return serveNotice{warn: true, text: "--" + pipeallow.FlagName + ": these pipes are not sandboxed: a process they start runs as the user who runs this server, with all of that user's authority " +
-		"(files, network, other processes); their manifests only say what they ask for. An entry narrowed to a path trusts whatever is at that path:\n    " +
+		"(files, network, other processes); their manifests only say what they ask for, and no variable or secret of this server is passed to them. An entry narrowed to a path trusts whatever is at that path:\n    " +
 		strings.Join(lines, "\n    ")}
 }

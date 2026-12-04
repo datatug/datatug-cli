@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/datatug/datatug-cli/pkg/pipelines"
@@ -37,7 +38,11 @@ func pipesTestCommand() *cobra.Command {
 				}
 			}
 			grants, _ := cmd.Flags().GetStringArray(pipelinesGrantFlag)
-			result, err := workspace.TestPipes(cmd.Context(), id, grants, onResult)
+			// Ctrl+C stops the tests through their own path: the processes
+			// they started (in process groups of their own) stop too.
+			ctx, _, stop := interruptContext(pipelinesContext(cmd))
+			defer stop()
+			result, err := workspace.TestPipes(ctx, id, grants, onResult)
 			if err != nil {
 				return pipelinesFailure(cmd, err)
 			}
@@ -56,4 +61,13 @@ func pipesTestCommand() *cobra.Command {
 	addPipelinesFlags(cmd)
 	cmd.Flags().StringArray(pipelinesGrantFlag, nil, "Permission granted to every test case: subprocess, network=host:port, fs.read=path, fs.write=path, env=NAME, secret=NAME (repeatable); a test file's own `grants` are not honoured")
 	return cmd
+}
+
+// pipelinesContext is the context of a pipelines command: the command's, or
+// the background when it was executed without one.
+func pipelinesContext(cmd *cobra.Command) context.Context {
+	if ctx := cmd.Context(); ctx != nil {
+		return ctx
+	}
+	return context.Background()
 }

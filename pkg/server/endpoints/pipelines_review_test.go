@@ -31,8 +31,41 @@ func TestPipelinesAPI_ValidationFetchesNothing(t *testing.T) {
 // The runs of a server have a time limit, and stop with the server.
 func TestPipelineRunsOfAServer(t *testing.T) {
 	assert.Equal(t, serverRunTimeout, pipelineRuns.RunTimeout)
-	newPipelinesAPI(t, Capabilities{AllowWrites: true})
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	api := newPipelinesAPI(t, Capabilities{AllowWrites: true})
+	into[pipelines.TestResult](t, api.call(http.MethodPost, "/pipes/test?id=lowercase", nil), http.StatusOK)
+	// Tests are tracked like runs: at most a few at once, none after the
+	// server began to stop.
+	for range pipelines.MaxActiveTests {
+		_, done, err := pipelineRuns.Track(context.Background())
+		require.NoError(t, err)
+		defer done()
+	}
+	refused(t, api.call(http.MethodPost, "/pipes/test?id=lowercase", nil), http.StatusTooManyRequests, "TOO_MANY_RUNS")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
-	require.NoError(t, StopPipelineRuns(ctx))
+	assert.Error(t, StopPipelineRuns(ctx), "it waits for the tests in progress")
+	refused(t, api.call(http.MethodPost, "/pipes/test?id=lowercase", nil), http.StatusBadRequest, "INVALID_REQUEST")
+}
+
+// N3: a run is read under the session that started it; another session
+// neither lists it nor reads its status, previews or logs, nor cancels it.
+func TestPipelinesAPI_RunsBelongToTheirSession(t *testing.T) {
+	api := newPipelinesAPI(t, Capabilities{AllowWrites: true})
+	api.save("copy", "spec: openflange.org/pipeline/v0.1\nnodes:\n  m: {pipe: std:map, inputs: {in: {from: inputs.items}}, parameters: {expr: item}}\noutputs:\n  items: {from: m.outputs.out}\n")
+	status := api.run("copy", map[string]any{"inputs": map[string]any{"items": []any{"row"}}})
+	require.Equal(t, pipelines.StateCompleted, status.State)
+	runPath := "/pipelines/copy/runs/" + status.RunID
+	for _, path := range []string{runPath, runPath + "/preview?port=items", runPath + "/logs"} {
+		assert.Equal(t, http.StatusOK, api.call(http.MethodGet, path, nil).Code, path)
+	}
+	listed := into[pipelineRunsResponse](t, api.call(http.MethodGet, "/pipelines/copy/runs", nil), http.StatusOK)
+	require.Len(t, listed.Runs, 1)
+
+	api.scope = configureSemanticSession(t, api.dir, api.project, "bob", []string{"support"})
+	for _, path := range []string{runPath, runPath + "/preview?port=items", runPath + "/logs"} {
+		refused(t, api.call(http.MethodGet, path, nil), http.StatusNotFound, "NOT_FOUND")
+	}
+	refused(t, api.call(http.MethodDelete, runPath, nil), http.StatusNotFound, "NOT_FOUND")
+	listed = into[pipelineRunsResponse](t, api.call(http.MethodGet, "/pipelines/copy/runs", nil), http.StatusOK)
+	assert.Empty(t, listed.Runs)
 }

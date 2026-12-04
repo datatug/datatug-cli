@@ -57,6 +57,9 @@ type capture struct {
 
 // Run is one execution of a pipeline. Every method is safe for concurrent use.
 type Run struct {
+	// access is the session that started the run: its rows were read under
+	// that session's principal and policies (MayRead).
+	access     Access
 	project    string
 	id         string
 	pipelineID string
@@ -546,24 +549,67 @@ type Manager struct {
 	runs     map[string]*Run
 	order    []string
 	shutdown bool
+	// tracked is the work other than runs that stops with the host: pipe
+	// tests (Track).
+	tracked map[*tracked]struct{}
 }
 
-// Shutdown cancels every run in progress, starts no other, and waits until
-// they have ended (their processes stopped) or ctx is done.
+// tracked is one piece of work Shutdown cancels and waits for.
+type tracked struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// MaxActiveTests is the number of pipe tests a Manager runs at once.
+const MaxActiveTests = 2
+
+// Track starts work that stops with the host, such as the tests of pipes:
+// the returned context is cancelled by Shutdown, which waits until done is
+// called. It refuses work after Shutdown and beyond MaxActiveTests.
+func (m *Manager) Track(ctx context.Context) (context.Context, func(), error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.shutdown {
+		return nil, nil, errs.New(errs.Unsupported, "the host is shutting down; it starts no test")
+	}
+	if len(m.tracked) >= MaxActiveTests {
+		return nil, nil, errs.New(errs.Resource, "%d pipe tests are in progress; this host runs at most %d at once", len(m.tracked), MaxActiveTests).
+			WithHint("wait for a test to end")
+	}
+	tctx, cancel := context.WithCancel(ctx)
+	t := &tracked{cancel: cancel, done: make(chan struct{})}
+	m.tracked[t] = struct{}{}
+	var once sync.Once
+	return tctx, func() {
+		once.Do(func() {
+			cancel()
+			m.mu.Lock()
+			delete(m.tracked, t)
+			m.mu.Unlock()
+			close(t.done)
+		})
+	}, nil
+}
+
+// Shutdown cancels every run in progress and the work it tracks (Track),
+// starts no other, and waits until they have ended (their processes
+// stopped) or ctx is done.
 func (m *Manager) Shutdown(ctx context.Context) error {
 	m.mu.Lock()
 	m.shutdown = true
-	runs := make([]*Run, 0, len(m.runs))
+	var waits []<-chan struct{}
 	for _, run := range m.runs {
-		runs = append(runs, run)
+		run.Cancel()
+		waits = append(waits, run.Done())
+	}
+	for t := range m.tracked {
+		t.cancel()
+		waits = append(waits, t.done)
 	}
 	m.mu.Unlock()
-	for _, run := range runs {
-		run.Cancel()
-	}
-	for _, run := range runs {
+	for _, done := range waits {
 		select {
-		case <-run.Done():
+		case <-done:
 		case <-ctx.Done():
 			return ctx.Err()
 		}
@@ -572,7 +618,17 @@ func (m *Manager) Shutdown(ctx context.Context) error {
 }
 
 // NewManager creates an empty run registry.
-func NewManager() *Manager { return &Manager{runs: map[string]*Run{}} }
+func NewManager() *Manager {
+	return &Manager{runs: map[string]*Run{}, tracked: map[*tracked]struct{}{}}
+}
+
+// MayRead reports whether a session reads the run: its status, previews and
+// logs. A run is read under the session that started it (the same principal
+// and policies) or by the owner of the project; a run started with no
+// session is the owner's alone.
+func (r *Run) MayRead(a Access) bool {
+	return a.Operator || r.access.Context != "" && a.Context == r.access.Context
+}
 
 // Get returns a run by id.
 func (m *Manager) Get(id string) (*Run, error) {
@@ -602,13 +658,14 @@ func (m *Manager) List(pipelineID string) []RunStatus {
 	return out
 }
 
-// ListProject is List for the runs of one project: a host that serves
-// several projects keeps their runs apart.
-func (m *Manager) ListProject(project, pipelineID string) []RunStatus {
+// ListProject is List for the runs of one project that a session reads
+// (Run.MayRead): a host that serves several projects and sessions keeps
+// their runs apart.
+func (m *Manager) ListProject(project, pipelineID string, a Access) []RunStatus {
 	m.mu.Lock()
 	runs := make([]*Run, 0, len(m.order))
 	for i := len(m.order) - 1; i >= 0; i-- {
-		if run := m.runs[m.order[i]]; run.project == project && run.pipelineID == pipelineID {
+		if run := m.runs[m.order[i]]; run.project == project && run.pipelineID == pipelineID && run.MayRead(a) {
 			runs = append(runs, run)
 		}
 	}
@@ -703,7 +760,7 @@ func (m *Manager) Start(ctx context.Context, w *Workspace, pipelineID string, re
 	case limit > MaxPreviewLimit:
 		limit = MaxPreviewLimit
 	}
-	run := &Run{id: newRunID(), project: w.Project.ID, pipelineID: pipelineID, hash: c.hash, plan: c.plan, limit: limit, done: make(chan struct{}),
+	run := &Run{access: w.opts.Access, id: newRunID(), project: w.Project.ID, pipelineID: pipelineID, hash: c.hash, plan: c.plan, limit: limit, done: make(chan struct{}),
 		changed: make(chan struct{}), started: time.Now().UTC(), snapshot: map[string]runner.NodeProgress{},
 		captures: map[runner.TapPoint]*capture{}, nodeLogs: map[string]int{}, producers: map[string][]runner.TapPoint{}}
 	run.info = &runInfo{pipelineID: pipelineID, runID: run.id, hash: c.hash, plan: c.plan}
@@ -753,6 +810,7 @@ func (m *Manager) Start(ctx context.Context, w *Workspace, pipelineID string, re
 
 	runCtx, cancel := context.WithCancel(withRunInfo(ctx, run.info))
 	if m.RunTimeout > 0 {
+		cancel()
 		runCtx, cancel = context.WithTimeout(withRunInfo(ctx, run.info), m.RunTimeout)
 	}
 	run.cancel = cancel

@@ -118,6 +118,31 @@ func TestQualifiedProjectReadEndpointsMatchWebWire(t *testing.T) {
 		invalid.Set("storage", "missing-store")
 		require.Equal(t, http.StatusBadRequest, query(route.path, invalid, route.handler).Code, route.path)
 	}
+	// A project in Git is read at a named branch: a read without one, or with an
+	// empty one, is a request to correct (400 naming the fix), never a server failure.
+	branchless := cloneValues(selectors)
+	branchless.Del("branch")
+	emptyBranch := cloneValues(selectors)
+	emptyBranch.Set("branch", "")
+	for _, route := range []struct {
+		path    string
+		values  url.Values
+		handler http.HandlerFunc
+	}{
+		{"/datatug/environments/all_environments", branchless, getEnvironments},
+		{"/datatug/environments/all_environments", emptyBranch, getEnvironments},
+		{"/datatug/entities/all_entities", emptyBranch, getEntities},
+		{"/datatug/boards/all_boards", emptyBranch, getBoards},
+	} {
+		response := query(route.path, route.values, route.handler)
+		require.Equal(t, http.StatusBadRequest, response.Code, route.path)
+		var refusal struct {
+			Error struct{ Code, Message string } `json:"error"`
+		}
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &refusal))
+		require.Equal(t, "INVALID_REQUEST", refusal.Error.Code, route.path)
+		require.Equal(t, api.ErrBranchRequired.Error(), refusal.Error.Message, route.path)
+	}
 	catalogMismatch := cloneValues(selectors)
 	catalogMismatch.Set("branch", feature)
 	require.Equal(t, http.StatusConflict, query("/datatug/projects/connection_catalog", catalogMismatch, projectConnectionCatalogHandler).Code)

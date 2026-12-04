@@ -15,6 +15,7 @@ import (
 	"github.com/datatug/datatug-cli/pkg/api"
 	"github.com/datatug/datatug-cli/pkg/executionstore"
 	"github.com/datatug/datatug-cli/pkg/personalqueries"
+	"github.com/datatug/datatug-cli/pkg/pipeallow"
 	"github.com/datatug/datatug-cli/pkg/secureread"
 	"github.com/datatug/datatug-cli/pkg/server"
 	"github.com/datatug/datatug-cli/pkg/server/endpoints"
@@ -69,6 +70,7 @@ type serveFlags struct {
 	allowWrites        bool
 	allowOpaqueSQL     bool
 	allowLiveConns     bool
+	allowPipes         []string
 	httpOffline        bool
 	execTimeout        time.Duration
 	evidenceDir        string
@@ -126,6 +128,12 @@ func readServeFlags(cmd *cobra.Command) (serveFlags, error) {
 	}
 	if f.allowLiveConns, err = flags.GetBool(serveAllowLiveConnsFlag); err != nil {
 		return f, err
+	}
+	if f.allowPipes, err = flags.GetStringArray(pipeallow.FlagName); err != nil {
+		return f, err
+	}
+	if len(f.allowPipes) == 0 {
+		f.allowPipes = nil
 	}
 	if f.httpOffline, err = flags.GetBool(serveHTTPOfflineFlag); err != nil {
 		return f, err
@@ -298,9 +306,21 @@ func serveCommandAction(cmd *cobra.Command, _ []string) error {
 		pathsByID = getProjPathsByID(config)
 	}
 
-	if err := session.ValidateBoundServer(pathsByID, flags.allowWrites, flags.allowOpaqueSQL, flags.allowLiveConns); err != nil {
+	allowedPipes, err := serveAllowedPipes(flags.allowPipes, &runtimeSettings)
+	if err != nil {
+		return Exit(err.Error(), exitCodeUsage)
+	}
+	// A server bound to a declared source profile runs nothing beyond it: allowed pipes are refused like the other allowances.
+	pipesAllowed := len(allowedPipes.All)+len(allowedPipes.Projects) > 0
+	if err := session.ValidateBoundServer(pathsByID, flags.allowWrites, flags.allowOpaqueSQL, flags.allowLiveConns || pipesAllowed); err != nil {
+		if pipesAllowed && errors.Is(err, secureread.ErrSourceBinding) {
+			// The entries may come from the settings file, which the person did not type: say so.
+			return fmt.Errorf("%w; a server bound to a declared source profile runs no allowed pipes: start it without --%s and without server.allowPipes in %s",
+				err, pipeallow.FlagName, dtconfig.GetConfigFilePath())
+		}
 		return err
 	}
+	notices = append(notices, allowedPipesNotice(allowedPipes, pathsByID))
 	host, port := resolveServeAddr(flags.host, flags.port, config)
 
 	agentURL, url := serveAgentURLs(bannerAddr(host, flags.host), port)
@@ -349,6 +369,7 @@ func serveCommandAction(cmd *cobra.Command, _ []string) error {
 		AllowWrites:                 flags.allowWrites,
 		AllowOpaqueSQL:              flags.allowOpaqueSQL,
 		AllowLiveConnections:        flags.allowLiveConns,
+		AllowPipes:                  allowedPipes,
 		HTTPOffline:                 flags.httpOffline,
 		ExecTimeout:                 flags.execTimeout,
 		IncidentStores:              runtimeSettings.Server.IncidentStores,
@@ -410,7 +431,12 @@ func serveCommandAction(cmd *cobra.Command, _ []string) error {
 			_, _ = fmt.Printf("failed to open browser with URL=%v: %v\n", url, err)
 		}
 	}
-	// TODO: implement graceful shutdown
+	// Ctrl+C (or SIGTERM) shuts the server down: the pipeline runs stop, with
+	// the processes they started, which a signal to this process alone does
+	// not reach. A second signal ends the process as usual.
+	interrupt, _, stop := interruptContext(context.Background())
+	defer stop()
+	httpServer.Interrupt = interrupt
 	return serveStartHTTP(&httpServer, pathsByID, host, port, session, caps)
 }
 
@@ -482,6 +508,7 @@ func serveCommandArgs() *cobra.Command {
 	flags.Bool(serveAllowWritesFlag, false, "Enable project-mutation routes (create/save/delete project, query, board, entity, recordset rows); refused by default (api-contract.md: writes need an explicit capability)")
 	flags.Bool(serveAllowOpaqueSQLFlag, false, "Allow native SQL execution with opaque-privileged provenance (no row/column enforcement); refused by default (REQ:opaque-sql-limitation)")
 	flags.Bool(serveAllowLiveConnsFlag, false, "Allow the routes that connect to a db server recorded in the served project (GET /datatug/dbserver-databases lists the databases of a SQL Server server) to open that connection, under the identity of the person who runs this server; refused with 403 by default")
+	flags.StringArray(pipeallow.FlagName, nil, "Allow pipes to run with the permissions their manifests declare in pipeline runs started over HTTP: comma-separated entries, repeatable, each <runtime> ("+strings.Join(pipeallow.Runtimes(), ", ")+") or <runtime>:<path of one pipe folder or script, relative to the project>, e.g. r,python:pipes/score/score.py; none by default; joined with server.allowPipes of the settings file (never read from a project)")
 	flags.Bool(serveHTTPOfflineFlag, false, "Make every HTTP-typed saved query's live fetch fail as SOURCE_UNAVAILABLE without touching the network, so an explicit mode:snapshot request is the only way to get rows (offline demos); off by default")
 	flags.Duration(serveExecTimeoutFlag, 0, "Per-request execution timeout for exec/run_query (default 10s, api-contract.md's configured upper bound is 30s; values above it are clamped down)")
 	flags.String(serveEvidenceDirFlag, "", "Server-private execution snapshot directory (default $"+executionstore.DirEnv+" or ~/"+executionstore.DefaultDir+")")

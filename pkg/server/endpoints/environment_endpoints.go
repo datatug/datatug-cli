@@ -40,7 +40,7 @@ func getEnvironments(w http.ResponseWriter, r *http.Request) {
 	}
 	briefs, err := api.LocalProjectEnvironments(r.Context(), ref, r.URL.Query().Get("branch"))
 	if err != nil {
-		writeProjectMutationError(w, r, err)
+		writeEnvironmentError(w, r, err)
 		return
 	}
 	writeProjectMutationJSON(w, r, http.StatusOK, briefs)

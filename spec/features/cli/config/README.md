@@ -97,6 +97,10 @@ Running `datatug config` MUST NOT create `~/.datatug.yaml` if it does not exist,
 - Should output format be selectable via `--format yaml|json` per the parent [REQ: yaml-default-for-structured](../README.md#req-yaml-default-for-structured)?
 - The currently-commented-out `cmd_config_client.go` and `cmd_config_server.go` files suggest a former `config client` / `config server` surface. Should those be restored under a `config set` umbrella?
 
+## Allowed pipes
+
+`datatug config allowed-pipes` prints the pipes that `server.allowPipes` of the settings file allows `datatug serve` to run with permissions, one entry per line with its scope (all projects, or one project folder) and the line it comes from (see [serve](../serve/README.md#req-allow-pipes)). It reads what `serve` reads: a bad entry exits 2 with the file and the line. It never writes, and `datatug config` itself is unchanged.
+
 ## Explicit settings file
 
 The native persistent `--config /absolute/path/settings.yaml` flag selects the settings file before command execution. It applies to `projects add`, `db add`, and `serve` through the same shared settings loader and writer. The parent directory must exist; relative paths are rejected. Omitting the flag preserves `~/.datatug.yaml`. An explicit configuration file supports isolated project registration and local acceptance without changing HOME or the user's settings.

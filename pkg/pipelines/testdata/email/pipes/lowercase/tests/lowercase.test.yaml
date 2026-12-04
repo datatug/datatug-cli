@@ -1,0 +1,27 @@
+spec: openflange.org/test/v0.1
+pipe: ..
+tests:
+  - name: lowercases mixed case
+    inputs:
+      text: {values: ["Alice@Example.COM"]}
+    expect:
+      outputs:
+        text: {values: ["alice@example.com"]}
+  - name: keeps order and handles Unicode
+    inputs:
+      text: {values: ["ÜNÏCÖDÉ", "already lower", ""]}
+    expect:
+      outputs:
+        text: {values: ["ünïcödé", "already lower", ""]}
+  - name: empty stream is valid
+    inputs:
+      text: {values: []}
+    expect:
+      outputs:
+        text: {count: 0}
+  - name: non-string input fails the run
+    inputs:
+      text: {values: [42]}
+    expect:
+      status: failed
+      error: {code: E_RUNTIME}

@@ -40,6 +40,10 @@ func currentBranchReadState(ctx context.Context, projectDir string) (gitState, e
 	return state, err
 }
 
+// ErrBranchRequired refuses a read of a project in Git that names no branch, or
+// an empty one: such a read names the checked-out branch.
+var ErrBranchRequired = errors.New("branch is required: name the checked-out branch of a project in Git (GET /datatug/projects/branches returns it as currentBranch); omit branch for a project outside Git")
+
 // withCurrentBranchRead admits only an explicitly selected current branch,
 // holds the project API lock, and rejects a read if the branch or HEAD moves.
 // The store reads the checkout, so opening a different branch by name would
@@ -55,7 +59,7 @@ func withCurrentBranchRead(ctx context.Context, ref dto.ProjectRef, branch strin
 		return nil, ErrUnknownStoreID
 	}
 	if branch == "" {
-		return nil, errors.New("branch is required for a qualified project read")
+		return nil, ErrBranchRequired
 	}
 	projectDir, err := servedProjectDir(ref.ProjectID)
 	if err != nil {

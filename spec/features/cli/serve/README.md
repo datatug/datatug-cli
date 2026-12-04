@@ -139,6 +139,24 @@ server:
           maskedColumns: [cardNumber, secret]
 ```
 
+### Pipes that run with permissions
+
+#### REQ: allow-pipes
+
+A pipeline run started over HTTP MUST run a pipe that needs a permission (a process, the network, files of the host) only when the operator allowed that pipe, with `--allow-pipes` or with `server.allowPipes` of the settings file (`~/.datatug.yaml` or the `--config` file). An entry is `<runtime>` or `<runtime>:<path>`; the runtimes are the script languages of the OpenFlange manifest (`python`, `r`, `node`) and the implementation types `executable` and `http`; a path is relative to the project root, names one pipe folder or one script file, and MUST NOT be absolute, leave the project or contain a pattern. The default is empty. An allowed pipe MUST be granted the permissions its manifest declares, except variables of the environment and secrets; these grants are checked before a process starts and do not confine it. A request MUST NOT be able to add to the list (`grants` in a request answers 403), and neither may a document of the project: a pipeline file (or the pipeline file of a composite pipe) whose nodes write `grants:` MUST NOT validate, and a pipe test whose files (at any depth) write `grants:` MUST NOT run. Each allowed pipe MUST be judged on its own: its permissions MUST NOT reach the other nodes of the pipeline, and a `std:` pipe whose permissions follow from its parameters (`std:file-source`, `std:file-sink`, `std:http-source`) MUST NOT run on a server. A server MUST pass no variable of its environment and no secret to a pipe: a process gets `PATH`, `HOME`, `LANG` and `TMPDIR` only, a declared variable has no value, and `{$env}`/`{$secret}` bindings do not resolve (the operator configures none in this version). `POST /datatug/pipes/test` MUST obey the same list, MUST be refused to an agent, and MUST NOT run a target outside the project or a `builtin:datatug/*` pipe; a case MUST be compiled with the grants and inputs of its run before it runs, and a case that does not compile MUST NOT run (fail closed). A server MUST NOT fetch, clone or read a remote registry index except to import or search (`POST /datatug/pipes/import`, `GET /datatug/pipes/search`). An import MUST NOT write into a folder the list allows by its path. Startup MUST say plainly that an allowed process pipe is not sandboxed and runs with the full authority of the user who runs the server. An entry matches the path as written (symbolic links are not resolved). A run that uses a pipe that is not allowed MUST be refused before anything starts, naming the node and the flag value that would allow it. `GET /datatug/pipes` MUST mark every pipe `runnable` or not, with the reason (`notRunnable`) and, where an entry can allow it, the exact flag value (`allowWith`), and MUST list the entries in force for the project with their source and scope (`allowPipes[]: {entry, source, scope}`).
+
+#### REQ: pipeline-runs-bounded
+
+A pipeline run started over HTTP MUST end within one hour (it is cancelled then). Cancelling a run, its time running out, and the shutdown of the server (Ctrl+C, SIGTERM, the idle timeout) MUST stop the processes its pipes started, with their children (the process group). A run MUST keep a bounded preview: an item above the preview item size is kept as its size only, and the items kept per run are bounded in bytes. Run logs, like previews, MUST be refused to an agent. A run MUST be read only under the session that started it (the same principal and policies) or by the local owner of the project: another session MUST NOT list it, read its status, previews or logs, or cancel it. Pipe tests MUST stop, with their processes, when the server shuts down or `datatug pipe test` is interrupted; a server MUST run at most 2 pipe tests at once.
+
+#### REQ: pipeline-datasets-per-session
+
+A session that may not read the rows of a pipeline dataset MUST NOT learn its row count, sizes, columns, sources or writer from a listing, and MUST NOT delete it, refresh it, or replace it from a run. `DELETE /datatug/pipeline-datasets/:name` MUST need `--allow-writes` and MUST be refused to an agent.
+
+#### REQ: allow-pipes-operator-only
+
+The list MUST be read from the flag and from the settings file of the person who runs the server only, never from a file of a served project. The settings file has two scopes: `all.entries` for every served project and `projects[].entries` for the project in the folder `path` (compared with symbolic links resolved; an optional `id` must match as well). Entries of the flag apply to every served project. Flag and file are joined (entries only add). A bad entry or an unknown key MUST stop the server before it listens, naming the file and the line. Startup MUST print every entry in force with its scope and its source. A server bound to a declared source profile MUST refuse to start with allowed pipes.
+
 ### URL agent suffix
 
 #### REQ: agent-suffix-format
@@ -161,6 +179,7 @@ The URL the agent navigates the browser to MUST embed the agent's listening addr
 | `--snapshot-byte-cap` |  | int | `2097152` | Maximum canonical bytes retained for one snapshot. |
 | `--snapshot-retention` |  | duration | `720h` | Retention before snapshot bytes expire. |
 | `--idle-timeout` |  | duration | `0` | Exit after this long with no HTTP request (`0` = never). |
+| `--allow-pipes` |  | string array | — | Pipes that may run with the permissions they declare in runs started over HTTP: `<runtime>` or `<runtime>:<path>`, comma-separated, repeatable. Joined with `server.allowPipes` of the settings file. |
 
 ## Exit codes
 
@@ -183,6 +202,12 @@ The URL the agent navigates the browser to MUST embed the agent's listening addr
 | [ui](../ui/README.md) | Independent. TUI does not consume the HTTP API. |
 
 ## Acceptance Criteria
+
+### AC: only-allowed-pipes-run
+
+**Requirements:** serve#req:allow-pipes, serve#req:allow-pipes-operator-only, serve#req:pipeline-runs-bounded, serve#req:pipeline-datasets-per-session
+
+`pkg/pipeallow/pipeallow_test.go` covers the syntax, path escapes, matching, broad and narrowed entries, the scopes and the settings file with file and line. `pkg/pipelines/allow_test.go` and `pkg/server/endpoints/pipelines_allow_test.go` run a pipe that starts a process: refused by default and with grants in the request, refused under a scope of another project, run when allowed. `apps/datatugapp/commands/serve_allow_pipes_test.go` starts `serve` with the flag, the settings file, both, bad entries, and a project that carries its own list (ignored). `pkg/pipelines/security_test.go` and `pkg/pipelines/review_test.go` cover grants written in pipeline and test files, per-node judgment, pipe tests on a server, imports over allowed paths, offline validation, run time limits, cancel and shutdown stopping child processes, bounded previews and concurrent saves; `pkg/pipelines/datasets_cgo_test.go` and `pkg/server/endpoints/pipelines_datasets_cgo_test.go` cover the dataset redaction and the delete, refresh and overwrite refusals; `pkg/server/interrupt_test.go` covers the shutdown on Ctrl+C.
 
 ### AC: result-route-reads-the-files
 

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/datatug/datatug-cli/pkg/agentaccess"
@@ -165,6 +166,18 @@ func TestBoundSourceServePreListenerRegisteredProjectFence(t *testing.T) {
 	save()
 	if err = serveCommandAction(cmd, nil); !errors.Is(err, secureread.ErrSourceBinding) || keyWrites != 0 || call.paths != nil {
 		t.Fatalf("project mismatch reached listener: %v writes=%d", err, keyWrites)
+	}
+	// A bound server runs nothing beyond its profile: allowed pipes are refused like the other allowances.
+	cfg["project"] = "chat-run-test"
+	save()
+	allowing := serveCommandArgs()
+	_ = allowing.Flags().Set(serveProjectFlag, dir)
+	_ = allowing.Flags().Set("allow-pipes", "python")
+	if err = serveCommandAction(allowing, nil); !errors.Is(err, secureread.ErrSourceBinding) || keyWrites != 0 || call.paths != nil {
+		t.Fatalf("a bound server accepted --allow-pipes: %v writes=%d", err, keyWrites)
+	}
+	if !strings.Contains(err.Error(), "runs no allowed pipes") {
+		t.Fatalf("the refusal does not name the allowed pipes: %v", err)
 	}
 	if err = (secureread.Session{}).ValidateBoundServer(map[string]string{"remote": "https://example.invalid/project", "legacy": t.TempDir()}, false, false, false); err != nil {
 		t.Fatalf("legacy no-declaration startup changed: %v", err)

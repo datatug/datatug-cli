@@ -45,8 +45,10 @@ const (
 )
 
 var (
-	filestoreNewStore       = filestore.NewStore
-	listenAndServeFn        = func(s *http.Server) error { return s.ListenAndServe() }
+	filestoreNewStore = filestore.NewStore
+	listenAndServeFn  = func(s *http.Server) error { return s.ListenAndServe() }
+	// stopPipelineRuns stops the pipeline runs and the processes they started.
+	stopPipelineRuns        = endpoints.StopPipelineRuns
 	configureCompareCacheFn = api.ConfigureCompareCache
 )
 
@@ -61,6 +63,9 @@ type HttpServer struct {
 	// admitted as Host and, with the loopback names on this port, as Origin.
 	WebUI  http.Handler
 	UIHost string
+	// Interrupt, when set, shuts the server down when it is done (Ctrl+C):
+	// its pipeline runs stop and ServeHTTP returns nil.
+	Interrupt context.Context
 }
 
 func NewHttpServer() HttpServer {
@@ -72,7 +77,8 @@ func (s *HttpServer) Shutdown(ctx context.Context) error {
 	if s.s == nil {
 		return api.CloseExecutionEvidence()
 	}
-	err := errors.Join(s.s.Shutdown(ctx), api.CloseExecutionEvidence())
+	// The pipeline runs stop with the server: their processes too.
+	err := errors.Join(stopPipelineRuns(ctx), s.s.Shutdown(ctx), api.CloseExecutionEvidence())
 	if err == nil && s.monitor != nil {
 		s.monitor.Stop(nil)
 	}
@@ -211,6 +217,7 @@ func (s *HttpServer) ServeHTTP(pathsByID map[string]string, host string, port in
 		ServedHost:           agentHost,
 		ServedPort:           agentPort,
 		Access:               caps.Access,
+		AllowPipes:           caps.AllowPipes,
 	}
 	guard := endpointCaps.RequestGuard()
 	router := httprouter.New()
@@ -269,6 +276,19 @@ func (s *HttpServer) ServeHTTP(pathsByID map[string]string, host string, port in
 			log.Printf("serve: no request for %s; shutting down", s.IdleTimeout)
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
+			_ = stopPipelineRuns(ctx)
+			_ = srv.Shutdown(ctx)
+		})
+	}
+	if s.Interrupt != nil {
+		done := make(chan struct{})
+		defer close(done)
+		srv := s.s
+		go watchInterrupt(s.Interrupt, done, func() {
+			log.Printf("serve: interrupted; stopping the pipeline runs and shutting down")
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			_ = stopPipelineRuns(ctx)
 			_ = srv.Shutdown(ctx)
 		})
 	}
@@ -353,5 +373,15 @@ func logRequests(handler http.HandlerFunc) http.HandlerFunc {
 			log.Println(r.Method, r.ContentLength, loggedPath(r.URL.Path))
 		}
 		handler(w, r)
+	}
+}
+
+// watchInterrupt calls shutdown when interrupt is done, unless the server
+// has stopped (done) first.
+func watchInterrupt(interrupt context.Context, done <-chan struct{}, shutdown func()) {
+	select {
+	case <-interrupt.Done():
+		shutdown()
+	case <-done:
 	}
 }

@@ -55,3 +55,26 @@ func TestEnvironmentHTTPStateExcludesPrivateEvidence(t *testing.T) {
 		}
 	}
 }
+
+// A branchless environment list of a project outside Git answers with the
+// refusal the environment policy gives, not a server failure.
+func TestBranchlessEnvironmentListKeepsItsRefusals(t *testing.T) {
+	root := t.TempDir()
+	if e := os.WriteFile(filepath.Join(root, "datatug-project.json"), []byte(`{"id":"p"}`), 0600); e != nil {
+		t.Fatal(e)
+	}
+	t.Cleanup(func() { api.ConfigureSecureSession(secureread.Session{}, nil, api.Capabilities{}) })
+	list := func(canRead bool) (int, string) {
+		policy := map[string]api.EnvironmentMetadataPolicy{"p": {PrincipalID: "reader", CanReadOrder: canRead}}
+		api.ConfigureSecureSession(secureread.Session{Principal: &access.Principal{ID: "reader"}}, map[string]string{"p": root}, api.Capabilities{EnvironmentMetadataPolicies: policy})
+		w := httptest.NewRecorder()
+		getEnvironments(w, httptest.NewRequest("GET", "/environments/all_environments?storage=local&project=p", nil))
+		return w.Code, w.Body.String()
+	}
+	if code, body := list(true); code != 200 || body != "[]\n" && body != "[]" {
+		t.Fatalf("readable: %d %s", code, body)
+	}
+	if code, body := list(false); code != 403 || !strings.Contains(body, `"code":"ACCESS_DENIED"`) {
+		t.Fatalf("not readable: %d %s", code, body)
+	}
+}

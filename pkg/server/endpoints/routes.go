@@ -57,7 +57,7 @@ func registerRoutesOn(path string, router router, wrapper wrapper, writeOnly boo
 	detectiveRoutes(path, router, wrapper, writeOnly, caps)
 	sessionContextRoutes(path, router, wrapper, writeOnly, caps)
 	resultsRoutes(path, router, wrapper, writeOnly)
-
+	pipelinesRoutes(path, router, wrapper, writeOnly, caps)
 }
 
 func incidentRoutes(path string, router router, wrap wrapper, writeOnly bool, caps Capabilities) {

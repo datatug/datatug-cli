@@ -104,6 +104,30 @@ and exact integers only (a float is never compared for equality, and the structu
 | GET | /exec/select | Executes a single non mutating SELECT command |
 | POST | /records/lookup | One record by the typed values of its declared primary key; read-only, see [Record lookup](#record-lookup) |
 | POST | /records/schema | The live schema (columns and types, primary key, referencing tables) of one table of a registered source, read from the source and not from a scan |
+|  **Pipelines** (OpenFlange; contract in [docs/pipelines-api.md](../../../docs/pipelines-api.md)) |
+| GET | /pipes | The library: std, builtin and project pipes with their contracts, and what this host can run |
+| GET | /pipes/contract | The contract of one pipe (`ref`) |
+| GET | /pipes/search | Searches the registry index |
+| POST | /pipes/validate | Validates project pipes (`id`, repeatable; all when absent) |
+| POST | /pipes/test | Runs the test files of project pipes |
+| POST | /pipes/import | Imports a registry pipe into `pipes/` with a lockfile pin. Needs `--allow-writes` |
+| GET | /pipelines | The pipelines of the project |
+| GET | /pipelines/:id | One pipeline: YAML, document model, layout, hash and validation |
+| PUT | /pipelines/:id | Saves a pipeline (`yaml` or `document`), optionally with layout; refused with the findings when it does not validate, unless `draft: true` keeps it as a draft; 409 on a stale `ifHash`. Needs `--allow-writes` |
+| PUT | /pipelines/:id/layout | Saves the layout only. Needs `--allow-writes` |
+| DELETE | /pipelines/:id | Needs `--allow-writes` |
+| POST | /pipelines/:id/validate | Validates the stored pipeline or a draft; always 200 with the findings |
+| POST | /pipelines/:id/runs | Starts a run: 202 with its status. Takes no grants from a request: a pipe that needs a permission runs only when the operator allowed it (`serve --allow-pipes`). A draft does not run |
+| GET | /pipelines/:id/runs | The runs the server keeps of this pipeline |
+| GET | /pipelines/:id/runs/:run | Status; `since` and `wait` long-poll, `If-None-Match` answers 304 |
+| DELETE | /pipelines/:id/runs/:run | Cancels the run |
+| GET | /pipelines/:id/runs/:run/preview | The first items seen at a port. Refused to an agent |
+| GET | /pipelines/:id/runs/:run/logs | Log entries after `since` |
+| GET | /pipeline-datasets | The pipeline datasets of the project, with provenance and freshness |
+| GET | /pipeline-datasets/:name | One dataset |
+| GET | /pipeline-datasets/:name/rows | Rows of a dataset, under the session that wrote it only. Refused to an agent |
+| POST | /pipeline-datasets/:name/refresh | Runs the pipeline that wrote the dataset: 202 with the run |
+| DELETE | /pipeline-datasets/:name | Removes the dataset from the host (not a project write) |
 |  **Entities** |
 | GET | /entities/all_entities | |
 | GET | /entities/entity | |

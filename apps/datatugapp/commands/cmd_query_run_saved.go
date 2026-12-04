@@ -51,93 +51,12 @@ func runSavedQueryCommand(cmd *cobra.Command, o queryOptions) error {
 		return Exit(err.Error(), exitCodeUsage)
 	}
 
-	// o.query may be bare or folder-qualified (S97's one saved-query id
-	// convention, matching `queries/applicable`/`get_query`/`exec/run_query`
-	// server-side): resolved to the canonical, folder-qualified form before
-	// LoadQuery ever sees it, so a bare id that matches more than one query
-	// across folders is a clear usage error naming every candidate, not the
-	// store's own raw "no such file or directory".
-	canonicalID, err := api.ResolveQueryID(projectDir, o.query)
+	prepared, err := prepareSavedQuery(ctx, stderr, projectDir, projStore, o, nil, nil)
 	if err != nil {
-		return Exit(err.Error(), exitCodeUsage)
+		return err
 	}
-	// Queries are loaded through the store's own query loader
-	// (datatug-core v0.23.0+: fsQueriesStore.LoadQuery hydrates QueryDef.Text
-	// from its "<id>.query.<type>" sidecar directly, the same load path
-	// filestore.LoadProject's Queries tree now uses) - not by hand-reading
-	// the sidecar file ourselves, and not through LoadProject's whole-project
-	// walk, which would load every query in the project just to run one.
-	queryDef, err := projStore.LoadQuery(ctx, canonicalID)
-	if err != nil {
-		return Exit(fmt.Sprintf("load query %q: %v", canonicalID, err), exitCodeDatabase)
-	}
-	// A context variable ({SneatUserPersonalSpaceID}, @SneatUserID) is bound
-	// only by the DataTug web app for a signed-in user: refused here, before
-	// any session, executor or connection exists, rather than run with an
-	// empty value (backstage spec/features/my-data-project).
-	if err = queryDef.RefuseContextVariables(); err != nil {
-		return Exit(err.Error(), exitCodeUsage)
-	}
-
-	variables, err := accesspolicies.ParseVariables(o.vars)
-	if err != nil {
-		return Exit(err.Error(), exitCodeUsage)
-	}
-	// A TugQL query is parsed and its databases bound once, here; every step
-	// below reads these bindings.
-	var parsed dal.StructuredQuery
-	var bindings map[string]databaseBinding
-	if queryDef.Type == datatug.QueryTypeTugQL {
-		if parsed, bindings, err = federatedTugQLBindings(ctx, projStore, projectDir, o.env, queryDef); err != nil {
-			return savedQueryFailure(err)
-		}
-	}
-	var source resolvedQuerySource
-	if queryDef.Type == datatug.QueryTypeSQL || queryDef.Type == datatug.QueryTypeTugQL {
-		source, err = savedQuerySourceForClickHouse(ctx, projStore, projectDir, o.env, queryDef, bindings)
-		if err != nil {
-			return savedQueryFailure(err)
-		}
-		if source.Driver == api.DriverClickHouse {
-			variables, err = parseClickHouseVariables(o.vars)
-			if err != nil {
-				return Exit(err.Error(), exitCodeUsage)
-			}
-		}
-	}
-
-	session, err := resolveServeSession(projectDir, serveFlags{projectDir: projectDir, as: o.as, roles: o.roles, groups: o.groups})
-	if err != nil {
-		return Exit(err.Error(), exitCodeUsage)
-	}
-	if session.DatabaseProfile.PolicyFreeReads() && len(session.Policies) == 0 {
-		_, _ = fmt.Fprintln(stderr, "access: running without access policies")
-	}
-	session.AllowOpaqueSQL = o.allowOpaqueSQL
-	// Neither TugQL nor native SQL reads can mask, so every one of them is
-	// checked against the project's sensitivity labels before any row is
-	// read, for every principal.
-	catalogs := map[string][]string{}
-	if source.URL != "" {
-		catalogs[source.URL] = []string{source.Catalog}
-	}
-	installProjectLabels(&session, projectDir, catalogs, stderr, false)
-	// A federated query's leaves are checked against the labels of the project
-	// source each database is bound to.
-	if len(bindings) > 0 {
-		installBindingLabels(&session, bindings, stderr, false)
-	}
-	executor := secureread.NewExecutor(session)
-	// Lookup enrichment consumes keyed map rows. Refuse before the first leaf
-	// query rather than manufacturing keys for anonymous ClickHouse results.
-	if queryDef.Federation != nil && len(queryDef.Federation.Lookups) > 0 && (queryDef.Type == datatug.QueryTypeSQL || queryDef.Type == datatug.QueryTypeTugQL) {
-		// A named-database federated query has no single catalog target. Use
-		// the validated snapshot from exact-variable dispatch above; its leaves
-		// still pass the executor's pre-I/O ClickHouse federation refusal.
-		if source.Driver == api.DriverClickHouse {
-			return savedQueryFailure(fmt.Errorf("%w: ClickHouse anonymous recordsets do not support keyed lookup enrichment", dal.ErrNotSupported))
-		}
-	}
+	canonicalID, queryDef, parsed, bindings, source, variables, executor :=
+		prepared.canonicalID, prepared.queryDef, prepared.parsed, prepared.bindings, prepared.source, prepared.variables, prepared.executor
 	if queryDef.Type == datatug.QueryTypeTugQL && source.URL == "" && (o.format == "jsonl" || o.format == "csv") {
 		streamed, streamErr := runStreamedSavedTugQL(ctx, cmd.OutOrStdout(), stderr, o, executor, queryDef, parsed, bindings, variables)
 		if streamed {
@@ -148,33 +67,9 @@ func runSavedQueryCommand(cmd *cobra.Command, o queryOptions) error {
 		}
 	}
 
-	var result secureread.Result
-	switch queryDef.Type {
-	case datatug.QueryTypeHTTP:
-		// No label check: a label targets a catalog of the environment
-		// (Target.Source is a catalog id), and an HTTP query reads the
-		// project's own HTTP endpoints, which are no catalog, so no label can
-		// name what it returns.
-		result, err = runHTTPSavedQuery(ctx, executor, projectDir, queryDef, variables)
-	case datatug.QueryTypeSQL:
-		result, err = runSQLSavedQueryAtSource(ctx, executor, source.URL, queryDef, variables)
-	case datatug.QueryTypeTugQL:
-		if source.URL != "" {
-			result, err = runTugQLSavedQueryAtSource(ctx, executor, source.URL, queryDef, variables)
-		} else {
-			result, err = runTugQLSavedQuery(ctx, executor, projStore, projectDir, o.env, queryDef, bindings, variables)
-		}
-	default:
-		err = fmt.Errorf("query %q has type %q, which is not yet runnable through the policy-enforced path", o.query, queryDef.Type)
-	}
+	result, err := prepared.run(ctx, stderr, projStore, projectDir, o)
 	if err != nil {
-		return savedReadFailure(stderr, o, err)
-	}
-	if queryDef.Federation != nil && len(queryDef.Federation.Lookups) != 0 {
-		result, err = applySavedQueryLookups(ctx, result, queryDef.Federation, stderr, o.quiet)
-		if err != nil {
-			return savedQueryFailure(err)
-		}
+		return err
 	}
 
 	if !o.quiet {
@@ -214,6 +109,157 @@ func runSavedQueryCommand(cmd *cobra.Command, o queryOptions) error {
 		return Exit(err.Error(), 1)
 	}
 	return nil
+}
+
+// preparedSavedQuery is a query of the project made ready for the
+// policy-enforced read path: its definition, its bound sources, its
+// variables and the executor of the resolved session. `datatug query run`
+// and the pipelines' `builtin:datatug/query` both run a query this way, so
+// neither has a read path of its own.
+type preparedSavedQuery struct {
+	canonicalID string
+	queryDef    *datatug.QueryDef
+	parsed      dal.StructuredQuery
+	bindings    map[string]databaseBinding
+	source      resolvedQuerySource
+	variables   map[string]any
+	executor    *secureread.Executor
+}
+
+// prepareSavedQuery resolves the saved query o.query (or takes the inline
+// definition, which is never stored), its sources and the session, and
+// installs the project's labels. typedVariables, when not nil, are the
+// variables as values; otherwise o.vars is parsed.
+func prepareSavedQuery(ctx context.Context, stderr io.Writer, projectDir string, projStore datatug.ProjectStore, o queryOptions, inline *datatug.QueryDef, typedVariables map[string]any) (*preparedSavedQuery, error) {
+	// o.query may be bare or folder-qualified (S97's one saved-query id
+	// convention, matching `queries/applicable`/`get_query`/`exec/run_query`
+	// server-side): resolved to the canonical, folder-qualified form before
+	// LoadQuery ever sees it, so a bare id that matches more than one query
+	// across folders is a clear usage error naming every candidate, not the
+	// store's own raw "no such file or directory".
+	canonicalID, queryDef := "", inline
+	if inline == nil {
+		var err error
+		if canonicalID, err = api.ResolveQueryID(projectDir, o.query); err != nil {
+			return nil, Exit(err.Error(), exitCodeUsage)
+		}
+		// Queries are loaded through the store's own query loader
+		// (datatug-core v0.23.0+: fsQueriesStore.LoadQuery hydrates QueryDef.Text
+		// from its "<id>.query.<type>" sidecar directly, the same load path
+		// filestore.LoadProject's Queries tree now uses) - not by hand-reading
+		// the sidecar file ourselves, and not through LoadProject's whole-project
+		// walk, which would load every query in the project just to run one.
+		if queryDef, err = projStore.LoadQuery(ctx, canonicalID); err != nil {
+			return nil, Exit(fmt.Sprintf("load query %q: %v", canonicalID, err), exitCodeDatabase)
+		}
+	}
+	// A context variable ({SneatUserPersonalSpaceID}, @SneatUserID) is bound
+	// only by the DataTug web app for a signed-in user: refused here, before
+	// any session, executor or connection exists, rather than run with an
+	// empty value (backstage spec/features/my-data-project).
+	if err := queryDef.RefuseContextVariables(); err != nil {
+		return nil, Exit(err.Error(), exitCodeUsage)
+	}
+
+	variables, err := typedVariables, error(nil)
+	if typedVariables == nil {
+		if variables, err = accesspolicies.ParseVariables(o.vars); err != nil {
+			return nil, Exit(err.Error(), exitCodeUsage)
+		}
+	}
+	// A TugQL query is parsed and its databases bound once, here; every step
+	// below reads these bindings.
+	var parsed dal.StructuredQuery
+	var bindings map[string]databaseBinding
+	if queryDef.Type == datatug.QueryTypeTugQL {
+		if parsed, bindings, err = federatedTugQLBindings(ctx, projStore, projectDir, o.env, queryDef); err != nil {
+			return nil, savedQueryFailure(err)
+		}
+	}
+	var source resolvedQuerySource
+	if queryDef.Type == datatug.QueryTypeSQL || queryDef.Type == datatug.QueryTypeTugQL {
+		source, err = savedQuerySourceForClickHouse(ctx, projStore, projectDir, o.env, queryDef, bindings)
+		if err != nil {
+			return nil, savedQueryFailure(err)
+		}
+		if source.Driver == api.DriverClickHouse && typedVariables == nil {
+			variables, err = parseClickHouseVariables(o.vars)
+			if err != nil {
+				return nil, Exit(err.Error(), exitCodeUsage)
+			}
+		}
+	}
+
+	session, err := resolveServeSession(projectDir, serveFlags{projectDir: projectDir, as: o.as, roles: o.roles, groups: o.groups})
+	if err != nil {
+		return nil, Exit(err.Error(), exitCodeUsage)
+	}
+	if session.DatabaseProfile.PolicyFreeReads() && len(session.Policies) == 0 {
+		_, _ = fmt.Fprintln(stderr, "access: running without access policies")
+	}
+	session.AllowOpaqueSQL = o.allowOpaqueSQL
+	// Neither TugQL nor native SQL reads can mask, so every one of them is
+	// checked against the project's sensitivity labels before any row is
+	// read, for every principal.
+	catalogs := map[string][]string{}
+	if source.URL != "" {
+		catalogs[source.URL] = []string{source.Catalog}
+	}
+	installProjectLabels(&session, projectDir, catalogs, stderr, false)
+	// A federated query's leaves are checked against the labels of the project
+	// source each database is bound to.
+	if len(bindings) > 0 {
+		installBindingLabels(&session, bindings, stderr, false)
+	}
+	executor := secureread.NewExecutor(session)
+	// Lookup enrichment consumes keyed map rows. Refuse before the first leaf
+	// query rather than manufacturing keys for anonymous ClickHouse results.
+	if queryDef.Federation != nil && len(queryDef.Federation.Lookups) > 0 && (queryDef.Type == datatug.QueryTypeSQL || queryDef.Type == datatug.QueryTypeTugQL) {
+		// A named-database federated query has no single catalog target. Use
+		// the validated snapshot from exact-variable dispatch above; its leaves
+		// still pass the executor's pre-I/O ClickHouse federation refusal.
+		if source.Driver == api.DriverClickHouse {
+			return nil, savedQueryFailure(fmt.Errorf("%w: ClickHouse anonymous recordsets do not support keyed lookup enrichment", dal.ErrNotSupported))
+		}
+	}
+	return &preparedSavedQuery{canonicalID: canonicalID, queryDef: queryDef, parsed: parsed, bindings: bindings, source: source, variables: variables, executor: executor}, nil
+}
+
+// run reads the prepared query through the policy-enforced path and applies
+// its lookups.
+func (p *preparedSavedQuery) run(ctx context.Context, stderr io.Writer, projStore datatug.ProjectStore, projectDir string, o queryOptions) (secureread.Result, error) {
+	queryDef, source, bindings, variables, executor := p.queryDef, p.source, p.bindings, p.variables, p.executor
+	var result secureread.Result
+	var err error
+	switch queryDef.Type {
+	case datatug.QueryTypeHTTP:
+		// No label check: a label targets a catalog of the environment
+		// (Target.Source is a catalog id), and an HTTP query reads the
+		// project's own HTTP endpoints, which are no catalog, so no label can
+		// name what it returns.
+		result, err = runHTTPSavedQuery(ctx, executor, projectDir, queryDef, variables)
+	case datatug.QueryTypeSQL:
+		result, err = runSQLSavedQueryAtSource(ctx, executor, source.URL, queryDef, variables)
+	case datatug.QueryTypeTugQL:
+		if source.URL != "" {
+			result, err = runTugQLSavedQueryAtSource(ctx, executor, source.URL, queryDef, variables)
+		} else {
+			result, err = runTugQLSavedQuery(ctx, executor, projStore, projectDir, o.env, queryDef, bindings, variables)
+		}
+	default:
+		err = fmt.Errorf("query %q has type %q, which is not yet runnable through the policy-enforced path", o.query, queryDef.Type)
+	}
+	if err != nil {
+		return secureread.Result{}, savedReadFailure(stderr, o, err)
+	}
+	if queryDef.Federation != nil && len(queryDef.Federation.Lookups) != 0 {
+		result, err = applySavedQueryLookups(ctx, result, queryDef.Federation, stderr, o.quiet)
+		if err != nil {
+			return secureread.Result{}, savedQueryFailure(err)
+		}
+	}
+
+	return result, nil
 }
 
 // resolveQueryProject resolves --project to a project directory and store:

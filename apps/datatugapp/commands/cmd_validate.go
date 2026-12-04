@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/datatug/datatug-cli/pkg/pipelines"
 	"github.com/datatug/datatug-core/pkg/datatug"
 	"github.com/datatug/datatug-core/pkg/storage/filestore"
 	"github.com/spf13/cobra"
@@ -172,6 +173,11 @@ func validateProjectWith(projDir string, fix bool) (err error) {
 			return fmt.Errorf("DataTug project is not valid: %w; to rebuild the summary, changing only that member, run `datatug validate --fix --dir %s`", driftError{err}, shellQuote(v.ProjectDir))
 		}
 		return fmt.Errorf("failed to check the environments summary of [%s]: %w", v.ProjectDir, err)
+	}
+
+	// A draft pipeline is work in progress that was saved without validating: it is said, not passed over.
+	for _, id := range pipelines.Drafts(v.ProjectDir) {
+		log.Printf("WARNING: pipelines/%s is a draft: it does not run until it is saved again and validates (datatug pipeline validate %s)", id, id)
 	}
 
 	log.Println("DataTug project is valid.")

@@ -40,7 +40,7 @@ import (
 func writeRunQueryHTTPTestProject(t *testing.T, urlTemplate string) (projectDir, projectID string) {
 	t.Helper()
 	dir := t.TempDir()
-	projectID = "run-query-http-test-" + strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
+	projectID = testProjectID("run-query-http-test-", t.Name(), dir)
 	filestore.SetProjectPath(projectID, dir)
 
 	queriesDir := filepath.Join(dir, "queries", "reference")

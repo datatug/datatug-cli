@@ -478,7 +478,7 @@ func TestExecRunQuery_HTTPSource_UnenforceablePolicyCondition_AccessDenied(t *te
 	defer srv.Close()
 
 	dir := t.TempDir()
-	projectID := "run-query-http-capability-test-" + strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
+	projectID := testProjectID("run-query-http-capability-test-", t.Name(), dir)
 	filestore.SetProjectPath(projectID, dir)
 
 	queriesDir := filepath.Join(dir, "queries", "reference")

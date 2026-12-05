@@ -2,12 +2,15 @@ package endpoints
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"io"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 
 	"github.com/datatug/datatug-core/pkg/datatug"
 	"github.com/datatug/datatug-core/pkg/storage/filestore"
@@ -72,7 +75,7 @@ func writeSemanticTestProjectWithSetup(t *testing.T, setup func(string)) (projec
 	if setup != nil {
 		setup(dir)
 	}
-	projectID = "semantic-test-" + strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
+	projectID = testProjectID("semantic-test-", t.Name(), dir)
 	filestore.SetProjectPath(projectID, dir)
 
 	mustWriteFile(t, filepath.Join(dir, "datatug-project.json"), `{"title":"Semantic fixture","created":{"at":"2026-01-01T00:00:00Z"},"access":"private"}`)
@@ -86,6 +89,45 @@ func writeSemanticTestProjectWithSetup(t *testing.T, setup func(string)) (projec
 	writePolicies(t, dir)
 
 	return dir, projectID
+}
+
+func testProjectID(prefix, testName, dir string) string {
+	base := sanitizePlainName(testName)
+	sum := sha1.Sum([]byte(dir))
+	suffix := hex.EncodeToString(sum[:4])
+	const maxLen = 128
+	keep := maxLen - len(prefix) - 1 - len(suffix)
+	if keep < 1 {
+		keep = 1
+	}
+	if len(base) > keep {
+		base = strings.Trim(base[:keep], "-_.")
+		if base == "" {
+			base = "test"
+		}
+	}
+	return prefix + base + "-" + suffix
+}
+
+func sanitizePlainName(v string) string {
+	var b strings.Builder
+	b.Grow(len(v))
+	for _, r := range v {
+		switch {
+		case unicode.IsLetter(r), unicode.IsDigit(r), r == '.', r == '_', r == '-':
+			b.WriteRune(r)
+		default:
+			b.WriteByte('-')
+		}
+	}
+	out := strings.Trim(b.String(), "-_.")
+	if out == "" {
+		out = "test"
+	}
+	if r := rune(out[0]); !unicode.IsLetter(r) && !unicode.IsDigit(r) {
+		out = "t" + out
+	}
+	return out
 }
 
 func writeCustomerEntity(t *testing.T, dir string) {

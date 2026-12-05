@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/datatug/datatug-cli/pkg/api"
@@ -71,7 +70,7 @@ where:
 func writeRunQueryTestProject(t *testing.T) (projectDir, projectID string) {
 	t.Helper()
 	dir := t.TempDir()
-	projectID = "run-query-test-" + strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
+	projectID = testProjectID("run-query-test-", t.Name(), dir)
 	filestore.SetProjectPath(projectID, dir)
 
 	dbPath := copyChinookDB(t, dir)
@@ -647,7 +646,7 @@ func TestExecRunQuery_MissingDeclaredRequiredParameter_StillMissingParameter(t *
 func writeQueryIDConventionTestProject(t *testing.T) (projectDir, projectID string) {
 	t.Helper()
 	dir := t.TempDir()
-	projectID = "query-id-convention-test-" + strings.NewReplacer("/", "-", " ", "-").Replace(t.Name())
+	projectID = testProjectID("query-id-convention-test-", t.Name(), dir)
 	filestore.SetProjectPath(projectID, dir)
 	writePolicies(t, dir)
 	writeMinimalQuery := func(folder string) {

@@ -5,7 +5,7 @@ status: Draft
 
 # Feature: Chat FK JOIN exploration
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-fk-join-exploration?op=request-change) |
 **Status:** Draft
 **Source Ideas:** —
 

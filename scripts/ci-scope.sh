@@ -21,7 +21,7 @@ set -f
 base="${1:-}"
 
 declare -A scopes
-# Anything but SpecScore specs and agent/tooling metadata. Docs stay in:
+# Anything but SpecsCore specs and agent/tooling metadata. Docs stay in:
 # tests read README.md and docs/ (quickstart_doc_test.go, scan_layout_test.go).
 scopes[code]=". :(exclude)spec/** :(exclude).claude/** :(exclude)codegraph/**"
 sql_script_journey="pkg/dbcopy/*.go pkg/dbcopy/faithful/** internal/crossverify/** apps/datatugapp/commands/cmd_db_copy*.go apps/datatugapp/commands/cmd_scan_db.go apps/datatugapp/commands/cmd_query*.go apps/datatugapp/commands/server_journey_*_real_test.go pkg/api/** pkg/secureread/** go.mod go.sum scripts/lib/source-journey.sh scripts/journey-datasets.txt"

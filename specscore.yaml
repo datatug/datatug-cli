@@ -1,4 +1,4 @@
-# SpecScore Repo Config Schema: https://specscore.md/repo-config
+# SpecsCore Repo Config Schema: https://specscore.md/repo-config
 
 project:
   title: DataTug CLI
@@ -6,10 +6,10 @@ project:
   org: datatug
   repo: datatug-cli
 
-# Related SpecScore projects (repo-config REQ:projects-list). The hub repo
+# Related SpecsCore projects (repo-config REQ:projects-list). The hub repo
 # (github.com/datatug/datatug) owns ai-query-builder and
 # serve-brokered-query-builder; github.com/datatug/backstage owns incidents.
-# This repo cites these Capabilities cross-repo. SpecScore resolves paths relative to the checkout root and
+# This repo cites these Capabilities cross-repo. SpecsCore resolves paths relative to the checkout root and
 # skips absent entries, so list the sibling hub from both the canonical clone
 # and a WB-managed `.worktrees/<task>` checkout.
 projects:

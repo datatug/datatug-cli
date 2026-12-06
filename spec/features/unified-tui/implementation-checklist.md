@@ -5,7 +5,7 @@ Audited 2026-10-13 against DataTug CLI **v0.73.1**, commit
 [feature contract](README.md) retains the acceptance criteria; the
 [plan](../../plans/unified-tui/README.md) contains all 16 tasks. Source/test
 presence, terminal observations and remote delivery are separate evidence below.
-Lifecycle status is maintained through SpecScore.
+Lifecycle status is maintained through SpecsCore.
 
 ## Released architecture and delivery
 

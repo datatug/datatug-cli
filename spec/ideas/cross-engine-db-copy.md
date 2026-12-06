@@ -59,7 +59,7 @@ A focused spike landing `datatug db copy --from <url> --to <url>` with three E2E
 | Might-be-true | Resumability after partial failure is needed in MVP. | Defer; MVP is "rerun from scratch" with an empty/`--overwrite` target. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:**
   - `spec/features/cli/db/copy/` — primitive `datatug db copy --from <url> --to <url>` command contract.

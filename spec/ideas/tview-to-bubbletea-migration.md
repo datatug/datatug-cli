@@ -46,7 +46,7 @@ tuigoff migrated in place with widgets and nav shell; all datatug-cli screens po
 | Might-be-true | … | … |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** TBD at design time
 - **Existing Features affected:** none

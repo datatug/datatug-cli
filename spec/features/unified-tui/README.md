@@ -5,7 +5,7 @@ status: Stable
 
 # Feature: Unified terminal workspace and API observability
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/unified-tui?op=request-change) |
 **Status:** Stable
 **Source Ideas:** —
 

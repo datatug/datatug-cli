@@ -5,7 +5,7 @@ status: Stable
 
 # Feature: Git Integration for Mutating Commands
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/mutation-git-integration?op=request-change) |
 **Status:** Stable
 **Date:** 2026-06-04
 **Owner:** alex

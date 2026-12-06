@@ -83,7 +83,7 @@ Complete the real saved-query exploration journey above for the SQLite execution
 | Should-be-true | UX stays usable and bounded | Browser screenshots and keyboard tests at 320 px and wide widths, light/dark, five views, one-line header, loading/error/empty and truncated data |
 | Must-be-true | Existing security is preserved | Wrong/missing daemon auth; grant denied; read-only write/attach attempts; unknown and credential parameters; changed security context; cross-session/expired/evicted handles; oversized payload; forged postMessages; CSP external network denial; stdout/log sentinel absence |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** MCP Apps private saved-query explorer, promoted only after independent design review.
 - **Existing Features affected:** Existing MCP stdio saved-query behavior and result contract compatibility; plain tools must retain existing tests.

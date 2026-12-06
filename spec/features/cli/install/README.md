@@ -5,7 +5,7 @@ status: Implementing
 
 # Feature: Install
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/cli/install?op=request-change) |
 **Status:** Implementing
 **Source Ideas:** —
 
@@ -36,7 +36,7 @@ datatug had no `install` command before this Feature.
 ## Problem
 
 DataTug reads inGitDB databases directly and connects to OpenVaultDB
-servers as `openvaultdb` catalogs; its own specifications are SpecScore
+servers as `openvaultdb` catalogs; its own specifications are SpecsCore
 artifacts. Nothing inside the `datatug` binary told a user those sibling
 tools exist, let alone offered a safe, consistent way to install them.
 Building that from scratch would repeat the same catalog, status-probe,

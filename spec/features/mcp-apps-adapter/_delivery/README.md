@@ -125,7 +125,7 @@ This supplemental run used the maintained browser command; the literal documente
 
 ## Lifecycle confirmation
 
-Verification passed all10 criteria at `2bd815ec`; recap found no drift for all10 at `16e8215a`. Independent final review at `01adea1557e2b0fc5445c835fda5908bd8dd53e6` reported zero findings and independently read exact source CI/release conclusions. The configured release delegate returned `RELEASE_OK v0.113.0` after confirming public artifact/source identity, native execution, signatures and notarization. Feature lifecycle status transitioned through the SpecScore CLI; this does not broaden the developer-preview host/platform scope. Final WB publication and cleanup are later operations and are not asserted by these records.
+Verification passed all10 criteria at `2bd815ec`; recap found no drift for all10 at `16e8215a`. Independent final review at `01adea1557e2b0fc5445c835fda5908bd8dd53e6` reported zero findings and independently read exact source CI/release conclusions. The configured release delegate returned `RELEASE_OK v0.113.0` after confirming public artifact/source identity, native execution, signatures and notarization. Feature lifecycle status transitioned through the SpecsCore CLI; this does not broaden the developer-preview host/platform scope. Final WB publication and cleanup are later operations and are not asserted by these records.
 
 Recap review r1 caught aggregate-value wording in the execution narrator. The original isolated narrator corrected it to Rock TracksPurchased values14/17; r2 approved the corrected report with verdict/evidence unchanged. Original review r1 remains unchanged.
 

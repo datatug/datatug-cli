@@ -46,7 +46,7 @@ Cover narrow and wide windows, empty and large RecordSets, macOS Option keys, mo
 | Might-be-true | A second terminal emulator exposes meaningful differences | Compare Option keys and mouse behavior in another emulator |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** a terminal chat acceptance checklist and focused regression coverage
 - **Existing Features affected:** DataTug CLI chat UI

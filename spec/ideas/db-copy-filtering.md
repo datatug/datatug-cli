@@ -64,7 +64,7 @@ A three-week spike landing all four subsetting axes against Chinook on both supp
 | Might-be-true | Users will want filter expressions stored as reusable named profiles (`db copy --profile latest-customers`). | Defer; the config-file *is* a named profile, just stored as a file path. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:**
   - **Plan-time choice between two layouts:** either extend `spec/features/cli/db/copy/README.md` inline with a new "Filtering and Subsetting" section (REQs `filter-tables`, `filter-rows`, `filter-columns`, `filter-limit`, plus shared `filter-cli-syntax` and `filter-config-schema`), OR create `spec/features/cli/db/copy/filtering/` as a child sub-feature. The Idea is agnostic; either landing satisfies the dependency from `db-snapshot-command`.

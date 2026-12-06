@@ -5,7 +5,7 @@ status: Draft
 
 # Feature: Chat RecordSet charts and adaptive views
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/chat-recordset-adaptive-charts?op=request-change) |
 **Status:** Draft
 **Source Ideas:** —
 

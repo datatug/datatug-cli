@@ -59,7 +59,7 @@ A focused spike: the shared `--git` flag + helper (built on **go-git**), wired i
 | Should-be-true | (Post-MVP, when `commit` lands) running configured git hooks on commit is acceptable behavior. | Test against the demo project's `.git-hooks/pre-commit`; decide what happens if a hook fails. |
 | Might-be-true | A standalone `datatug git commit` would later complement the flag for human-driven flows. | Defer; gauge demand after the flag ships. |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** the shared **git-integration capability** (the `--git` flag + helper) consumed by mutating commands.
 - **Existing Features affected:** `scan` (gains `--git`); the proposed semantic-metadata verbs; any future command that writes project files.

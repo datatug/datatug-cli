@@ -62,7 +62,7 @@ A two-week spike landing `datatug db snapshot --project X --db Y --env Z` end-to
 | Might-be-true | Auto-commit-to-git when `--to` lands inside an existing git working tree is desirable behavior. | Defer; MVP writes files only, leaves git interaction to the user. |
 
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:**
   - `spec/features/cli/db/snapshot/` — sibling subcommand under `db`, alongside `copy`. Owns the project-addressing resolver, the default-destination naming convention, and the `--config <path>` forwarder.

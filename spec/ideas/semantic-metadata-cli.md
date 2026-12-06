@@ -68,7 +68,7 @@ A focused spike landing the **minimum verb set** to: create **multiple entities 
 | Should-be-true | Batch authoring can be atomic via **preflight → stage-to-temp → batch-rename** (no snapshot/rollback) and report per-item results. | Prototype a multi-item batch with one conflicting item; confirm preflight rejects the whole batch with a per-item report and nothing is staged/renamed; confirm `--continue-on-error` applies the rest and reports the failures. |
 | Might-be-true | `scan`-derived `NamePatterns` can seed auto-suggested mapping rules. | Run `scan` on the demo DB; inspect how many columns get plausible rule suggestions. |
 
-## SpecScore Integration
+## SpecsCore Integration
 
 - **New Features this would create:** the semantic-metadata **CLI verb group** (entity/field authoring, mapping CRUD, regenerate, validate hook, read-back); the **dedicated mapping artifact** model + its schema/validation in datatug-core.
 - **Existing Features affected:** the datatug-core data model (new mapping artifact; possible consolidation of `EntityField.NamePatterns` into the mapping); `validate` (new consistency check + regenerate); `scan` (seed source for suggested rules).

@@ -5,7 +5,7 @@ status: Stable
 
 # Feature: Terminal panel polish and predictable inspection
 
-> [SpecScore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=request-change) |
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/tui-panel-polish?op=request-change) |
 **Status:** Stable
 **Source Ideas:** —
 

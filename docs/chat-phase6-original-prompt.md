@@ -400,7 +400,7 @@ Before implementation, update/create appropriate DataTug specs covering:
 -   focus/navigation
 -   streaming behaviour
 
-Follow existing SpecScore conventions if applicable.
+Follow existing SpecsCore conventions if applicable.
 
 ## Autonomous implementation process
 

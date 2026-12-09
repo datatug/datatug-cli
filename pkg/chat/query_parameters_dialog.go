@@ -1,7 +1,7 @@
 package chat
 
 import (
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 )
 
 // lookupValue and lookupValueToken are ui.go's original

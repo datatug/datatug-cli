@@ -2,7 +2,7 @@ package watchdaemon
 
 import (
 	"encoding/hex"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"strings"
 	"time"
 	"unicode/utf8"

@@ -1,7 +1,7 @@
 package endpoints
 
 import (
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"log"
 	"net"
 	"net/http"

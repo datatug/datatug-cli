@@ -3,9 +3,9 @@ package secureread
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"math"
 	"math/big"
 	"reflect"

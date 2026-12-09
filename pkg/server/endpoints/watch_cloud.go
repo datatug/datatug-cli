@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net/url"
 	"os"
 	"path/filepath"

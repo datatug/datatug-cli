@@ -5,9 +5,9 @@ package mcpserver
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"net"
 	"net/http"

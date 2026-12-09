@@ -2,9 +2,9 @@ package commands
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"io/fs"
 	"log"

@@ -2,8 +2,8 @@ package watch
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"reflect"
 

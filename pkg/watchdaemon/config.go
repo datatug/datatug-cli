@@ -1,8 +1,8 @@
 package watchdaemon
 
 import (
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"os"
 )

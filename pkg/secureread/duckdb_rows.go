@@ -2,9 +2,9 @@ package secureread
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"reflect"
 
 	"github.com/dal-go/dalgo/dal"

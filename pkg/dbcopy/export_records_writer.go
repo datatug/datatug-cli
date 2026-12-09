@@ -3,8 +3,8 @@ package dbcopy
 import (
 	"bufio"
 	"encoding/csv"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"strings"
 

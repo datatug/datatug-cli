@@ -2,8 +2,8 @@ package querywrite
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"sort"
 
 	"github.com/datatug/datatug-core/pkg/datatug"

@@ -2,8 +2,8 @@ package endpoints
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net/http"
 	"net/url"
 	"strconv"

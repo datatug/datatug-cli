@@ -1,8 +1,8 @@
 package gauth
 
 import (
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net/url"
 	"os"
 	"strings"

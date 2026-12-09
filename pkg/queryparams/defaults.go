@@ -2,8 +2,8 @@
 package queryparams
 
 import (
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"strconv"
 
 	"github.com/datatug/datatug-core/pkg/apicontract"

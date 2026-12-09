@@ -6,9 +6,9 @@ package comparecache
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"os"
 	"path/filepath"
 	"strings"

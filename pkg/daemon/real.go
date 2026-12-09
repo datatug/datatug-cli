@@ -1,8 +1,8 @@
 package daemon
 
 import (
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net"
 	"net/http"
 	"os"

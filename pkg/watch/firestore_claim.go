@@ -2,10 +2,10 @@ package watch
 
 import (
 	"context"
-	"encoding/json"
 	"github.com/dal-go/dalgo/dal"
 	"github.com/dal-go/record"
 	"github.com/dal-go/record/update"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"time"
 )
 

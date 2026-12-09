@@ -2,9 +2,9 @@ package commands
 
 import (
 	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"math"
 	"sort"

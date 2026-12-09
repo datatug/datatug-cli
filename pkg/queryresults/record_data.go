@@ -2,8 +2,8 @@ package queryresults
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 )
 
 // errRecordData is the one error RecordData gives: it quotes no value.

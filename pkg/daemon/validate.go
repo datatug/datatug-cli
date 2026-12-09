@@ -1,7 +1,7 @@
 package daemon
 
 import (
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"sort"
 )
 

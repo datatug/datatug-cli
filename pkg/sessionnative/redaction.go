@@ -4,7 +4,7 @@ package sessionnative
 
 import (
 	"context"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 
 	"github.com/datatug/datatug-cli/pkg/detective"
 	"github.com/datatug/datatug-cli/pkg/sessionstore"

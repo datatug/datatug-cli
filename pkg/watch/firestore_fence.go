@@ -1,7 +1,7 @@
 package watch
 
 import (
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"reflect"
 	"time"
 )

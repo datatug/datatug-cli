@@ -6,9 +6,9 @@ package resultops
 import (
 	"bytes"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"math"
 	"math/big"
 	"reflect"

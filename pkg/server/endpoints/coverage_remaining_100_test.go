@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	jsoncompat "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -133,16 +134,16 @@ func TestRemaining100_ContractDecode(t *testing.T) {
 	assert.NotEmpty(t, folded)
 
 	// walkJSONValue with malformed object key (e.g. {"a": 1, invalid})
-	dec := json.NewDecoder(strings.NewReader(`{"a": 1, invalid}`))
+	dec := jsoncompat.NewDecoder(strings.NewReader(`{"a": 1, invalid}`))
 	_ = walkJSONValue(dec, reflect.TypeOf(map[string]int{}))
 
 	// walkJSONValue with non-string key (e.g. {true: 1})
-	dec2 := json.NewDecoder(strings.NewReader(`{true: 1}`))
+	dec2 := jsoncompat.NewDecoder(strings.NewReader(`{true: 1}`))
 	err := walkJSONValue(dec2, reflect.TypeOf(map[string]int{}))
 	assert.Error(t, err)
 
 	// walkJSONValue with delimiter neither '{' nor '['
-	dec3 := json.NewDecoder(strings.NewReader(`[]`))
+	dec3 := jsoncompat.NewDecoder(strings.NewReader(`[]`))
 	_, err = dec3.Token() // consume '['
 	require.NoError(t, err)
 	err = walkJSONValue(dec3, reflect.TypeOf(0))
@@ -489,7 +490,7 @@ func TestRemaining100_SemanticProject(t *testing.T) {
 
 func TestRemaining100_ContractDecode_TokenSeam(t *testing.T) {
 	origToken := jsonDecoderToken
-	jsonDecoderToken = func(dec *json.Decoder) (json.Token, error) {
+	jsonDecoderToken = func(dec *jsoncompat.Decoder) (json.Token, error) {
 		return 12345, nil // non-string token inside '{'
 	}
 	defer func() { jsonDecoderToken = origToken }()

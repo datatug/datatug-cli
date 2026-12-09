@@ -2,8 +2,8 @@ package watch
 
 import (
 	"context"
-	"encoding/json"
 	"github.com/dal-go/dalgo/dal"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 )
 
 // WithClaim admits and reads the immutable source bundle in the exact same

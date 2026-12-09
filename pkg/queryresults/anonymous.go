@@ -1,8 +1,8 @@
 package queryresults
 
 import (
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"unicode/utf8"
 
 	"github.com/datatug/datatug-core/pkg/apicontract"

@@ -4,9 +4,9 @@
 package reconcileprofiles
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io/fs"
 	"os"
 	"path/filepath"

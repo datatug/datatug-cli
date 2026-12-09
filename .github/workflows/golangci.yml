@@ -149,7 +149,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # Must be >= go.mod's `go` directive, same constraint as release.yml.
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - name: go mod tidy -diff
         run: go mod tidy -diff
@@ -224,7 +224,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # Must be >= go.mod's `go` directive, same constraint as release.yml.
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - name: check-hermetic-tests.sh
         env:
@@ -298,7 +298,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           # Must be >= go.mod's `go` directive, same constraint as release.yml.
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - name: Check native pooler ownership without services
         run: python3 -B scripts/native-postgres/test_fixture.py
@@ -329,7 +329,7 @@ jobs:
           private-key: ${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
@@ -392,7 +392,7 @@ jobs:
           private-key: ${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - name: Oracle journey
         env:
@@ -416,7 +416,7 @@ jobs:
           private-key: ${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - name: SQL Server journey
         env:
@@ -441,7 +441,7 @@ jobs:
           private-key: ${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - name: MySQL readiness regression (no Docker)
         if: needs.changes.outputs.mysql == 'true'
@@ -507,7 +507,7 @@ jobs:
           private-key: ${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       # The published dalgo2libsql fixture is executed with Node: it needs fetch
       # and node:crypto, and the journey's receipt must come from the exact
@@ -662,7 +662,7 @@ jobs:
           private-key: ${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: true
       - name: MongoDB journey
         id: mongodb

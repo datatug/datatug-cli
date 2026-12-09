@@ -3,9 +3,9 @@ package dbmirror
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io/fs"
 	"path/filepath"
 	"slices"

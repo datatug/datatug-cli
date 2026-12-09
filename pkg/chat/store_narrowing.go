@@ -3,8 +3,8 @@ package chat
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"time"
 
 	"github.com/datatug/datatug-cli/pkg/chat/narrowing"

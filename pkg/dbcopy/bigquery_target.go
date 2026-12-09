@@ -3,8 +3,8 @@ package dbcopy
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"math"
 	"math/big"

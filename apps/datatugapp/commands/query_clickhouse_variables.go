@@ -1,8 +1,8 @@
 package commands
 
 import (
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"strings"
 
 	"github.com/datatug/datatug-cli/pkg/accesspolicies"

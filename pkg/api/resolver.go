@@ -2,9 +2,9 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"log"
 	"os"
 	"path/filepath"

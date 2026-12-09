@@ -1,9 +1,9 @@
 package commands
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 
 	"github.com/datatug/datatug-core/pkg/detective"

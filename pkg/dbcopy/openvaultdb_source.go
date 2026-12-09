@@ -1,9 +1,9 @@
 package dbcopy
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"os"
 	"strings"

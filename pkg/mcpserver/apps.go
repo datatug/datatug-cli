@@ -3,8 +3,8 @@ package mcpserver
 import (
 	"context"
 	_ "embed"
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"sync"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"

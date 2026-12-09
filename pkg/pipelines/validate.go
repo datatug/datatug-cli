@@ -2,7 +2,7 @@ package pipelines
 
 import (
 	"context"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"os"
 	"path/filepath"
 

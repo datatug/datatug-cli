@@ -1,8 +1,8 @@
 package commands
 
 import (
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net/http"
 	"net/url"
 	"os"

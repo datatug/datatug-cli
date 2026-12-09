@@ -2,7 +2,7 @@ package commands
 
 import (
 	"bytes"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"regexp"
 	"strconv"
 	"strings"

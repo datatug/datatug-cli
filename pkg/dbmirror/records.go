@@ -2,9 +2,9 @@ package dbmirror
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io/fs"
 	"maps"
 	"path/filepath"

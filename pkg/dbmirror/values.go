@@ -3,8 +3,8 @@ package dbmirror
 import (
 	"bytes"
 	"encoding/base64"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"maps"
 	"math"
 	"slices"

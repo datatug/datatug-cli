@@ -2,7 +2,7 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"unicode/utf8"
 
 	"github.com/dal-go/dalgo2cosmosdb"

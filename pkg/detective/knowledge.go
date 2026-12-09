@@ -3,8 +3,8 @@ package detective
 import (
 	"bufio"
 	"context"
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"os"
 	"reflect"
 	"sort"

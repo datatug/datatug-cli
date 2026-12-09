@@ -2,9 +2,9 @@ package watch
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net/mail"
 	"sort"
 	"strconv"

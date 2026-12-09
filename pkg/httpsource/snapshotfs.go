@@ -1,7 +1,7 @@
 package httpsource
 
 import (
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"io/fs"
 	"os"

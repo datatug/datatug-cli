@@ -3,7 +3,7 @@ package localprojects
 import (
 	"context"
 	"crypto/rand"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"os"
 	"os/exec"
 	"path/filepath"

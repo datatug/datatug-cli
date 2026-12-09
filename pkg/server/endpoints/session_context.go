@@ -1,8 +1,8 @@
 package endpoints
 
 import (
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"github.com/datatug/datatug-core/pkg/apicontract"
 	"io"
 	"net/http"

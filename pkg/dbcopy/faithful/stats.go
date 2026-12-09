@@ -1,7 +1,7 @@
 package faithful
 
 import (
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"math"
 	"regexp"
 	"strconv"

@@ -7,8 +7,8 @@ package meaninglabelsfile
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io/fs"
 	"os"
 	"path/filepath"

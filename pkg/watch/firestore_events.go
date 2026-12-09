@@ -2,8 +2,8 @@ package watch
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"sort"
 
 	"github.com/dal-go/dalgo/dal"

@@ -2,8 +2,8 @@ package daemon
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"io"
 	"math"
 	"math/big"

@@ -2,8 +2,8 @@ package endpoints
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"hash/crc32"
 	"log"
 	"net/http"

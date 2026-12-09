@@ -2,7 +2,7 @@ package detective
 
 import (
 	"context"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 
 	"github.com/datatug/datatug-core/pkg/sessioncontext"
 )

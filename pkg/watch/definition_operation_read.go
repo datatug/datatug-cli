@@ -2,10 +2,10 @@ package watch
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/dal-go/dalgo/dal"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 )
 
 // putDefinitionOperationDigest is the native PutDefinition request identity.

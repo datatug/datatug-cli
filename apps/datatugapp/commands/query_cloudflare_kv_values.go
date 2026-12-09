@@ -3,7 +3,7 @@ package commands
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"strconv"
 
 	kv "github.com/dal-go/dalgo2cloudflarekv"

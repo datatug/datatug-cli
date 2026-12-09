@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 
 	"github.com/zalando/go-keyring"
 )

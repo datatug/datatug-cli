@@ -2,8 +2,8 @@ package chat
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 
 	"github.com/strongo/aichat/ai"
 	"github.com/strongo/aichat/ai/agent"

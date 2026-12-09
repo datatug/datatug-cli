@@ -2,8 +2,8 @@ package detective
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"os"
 
 	core "github.com/datatug/datatug-core/pkg/detective"

@@ -3,7 +3,7 @@ package commands
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"net/url"
 	"strings"
 	"unicode/utf8"

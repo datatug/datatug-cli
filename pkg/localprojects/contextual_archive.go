@@ -1,8 +1,8 @@
 package localprojects
 
 import (
-	"encoding/json"
 	"errors"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"os"
 )
 

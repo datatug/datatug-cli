@@ -11,7 +11,7 @@
 package pipelines
 
 import (
-	"encoding/json"
+	json "github.com/datatug/datatug-cli/internal/jsoncompat"
 	"time"
 
 	"github.com/datatug/datatug-cli/pkg/pipedatasets"

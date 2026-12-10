@@ -1,15 +1,14 @@
 # Access boundary compatibility notices
 
-The release carrying these notices starts a minimum two-week published warning
-period. A source commit or a local test does not start that period. Release notes
-must record the first published version and date before a later release removes
-or gates either route.
+`updateUrlConfig` has been retired and now fails closed without opening any
+database or executing SQL. It returns a fixed error directing callers to
+`datatug query run` and never interpolates command inputs, connection strings,
+passwords, or SQL text.
 
-`updateUrlConfig` still works during this period. It now prints a fixed notice on
-stderr before validation or execution. It is legacy SQL execution outside unified
-access grants; a reachable write credential remains its limit. Use `query run`
-for read-only queries. This notice does not announce an available governed write
-session or certify this legacy command as read-only.
+For `db copy`, the release carrying its remote-target notice starts a minimum
+two-week published warning period. A source commit or a local test does not
+start that period. Release notes must record the first published version and
+date before a later release gates remote copy targets.
 
 `db copy` prints a fixed notice for remote database targets, including BigQuery
 load-job recovery. It preserves existing copy and recovery behavior. Local file

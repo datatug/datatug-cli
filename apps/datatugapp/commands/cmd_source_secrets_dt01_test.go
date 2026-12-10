@@ -140,56 +140,64 @@ func TestDBCopy_NeverEchoesAPasswordFromEitherSide(t *testing.T) {
 	assertNoSecret(t, stdout.String(), stderr.String(), err.Error())
 }
 
-// `datatug updateUrlConfig` was printing its own parameters, password included.
+// `datatug updateUrlConfig` used to print its own parameters, password included.
+// Now retired, it must fail closed without printing or logging any secret.
 func TestExecuteSQL_NeverPrintsThePassword(t *testing.T) {
-	cov100eSetup(t)
 	const password = sourceSecret + ";x y"
-	v := cov100eCmd()
-	v.Password = password
-	v.CommandText = "fail"
-
-	text := v.String()
-	if strings.Contains(text, password) || !strings.Contains(text, "Password:xxxxx") || !strings.Contains(text, "User:u") {
-		t.Fatalf("String() = %q", text)
-	}
-	if empty := (&executeSQLCommand{Host: "h"}).String(); strings.Contains(empty, "xxxxx") {
-		t.Fatalf("a command without a password must not show a marker: %q", empty)
-	}
+	cmd := updateUrlConfigCommandArgs()
+	var stdout, stderr bytes.Buffer
+	cmd.SetOut(&stdout)
+	cmd.SetErr(&stderr)
+	cmd.SetArgs([]string{
+		"--driver", "sqlite3",
+		"--host", "db.example.com",
+		"--user", "u",
+		"--password", password,
+		"--schema", "shop",
+		"--consoleCommand-text", "INSERT INTO t VALUES (1)",
+	})
 
 	var logged bytes.Buffer
 	savedLog := log.Writer()
 	log.SetOutput(&logged)
 	defer log.SetOutput(savedLog)
 	var err error
-	out := covDCaptureStdout(t, func() { err = v.Execute() })
+	capturedStdout := covDCaptureStdout(t, func() { err = cmd.Execute() })
 	if err == nil {
-		t.Fatal("want the query error")
+		t.Fatal("want the retirement error")
 	}
-	assertNoSecret(t, out, logged.String(), err.Error())
-	if strings.Contains(out+logged.String(), "x y") {
-		t.Fatalf("the password leaked.\nstdout: %q\nlog: %q", out, logged.String())
+	assertNoSecret(t, capturedStdout, stdout.String(), stderr.String(), logged.String(), err.Error())
+	if strings.Contains(capturedStdout+stdout.String()+stderr.String()+logged.String()+err.Error(), "x y") {
+		t.Fatalf("the password leaked.\nstdout: %q\nstderr: %q\nlog: %q\nerr: %v", stdout.String(), stderr.String(), logged.String(), err)
 	}
 }
 
-func TestExecuteSQL_ErrorsThatQuoteThePasswordAreRedacted(t *testing.T) {
-	cov100eSetup(t)
-	cov100ePrepareError = "login failed, password was " + sourceSecret
-	defer func() { cov100ePrepareError = "" }()
-	v := cov100eCmd()
-	v.Password = sourceSecret
-	v.CommandText = "anything"
-	var logged bytes.Buffer
-	savedLog := log.Writer()
-	log.SetOutput(&logged)
-	defer log.SetOutput(savedLog)
-	var err error
-	_ = covDCaptureStdout(t, func() { err = v.Execute() })
-	if err == nil {
-		t.Fatal("want the query error")
-	}
-	assertNoSecret(t, err.Error(), logged.String())
-	if !strings.Contains(err.Error(), "login failed") {
-		t.Fatalf("the error should keep its text: %v", err)
+func TestExecuteSQL_WriteAndDDLNeverEchoInputs(t *testing.T) {
+	for _, sqlText := range []string{
+		"INSERT INTO secrets VALUES ('" + sourceSecret + "')",
+		"DROP TABLE " + sourceSecret,
+	} {
+		cmd := updateUrlConfigCommandArgs()
+		var stdout, stderr bytes.Buffer
+		cmd.SetOut(&stdout)
+		cmd.SetErr(&stderr)
+		cmd.SetArgs([]string{
+			"--driver", "sqlite3",
+			"--password", sourceSecret,
+			"--consoleCommand-text", sqlText,
+		})
+		var logged bytes.Buffer
+		savedLog := log.Writer()
+		log.SetOutput(&logged)
+		err := cmd.Execute()
+		log.SetOutput(savedLog)
+		if err == nil {
+			t.Fatal("want the retirement error")
+		}
+		assertNoSecret(t, stdout.String(), stderr.String(), err.Error(), logged.String())
+		if !strings.Contains(err.Error(), "datatug query run") {
+			t.Fatalf("expected replacement command guidance in error: %v", err)
+		}
 	}
 }
 

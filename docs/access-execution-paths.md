@@ -13,7 +13,7 @@ connection protection, an Agent subject, or retained-result expiration.
 | BigQuery and Typesense commands | Dedicated provider read safeguards | Unified connection authority and provider-specific acceptance |
 | `db copy --from`, `db export`, `compare database` | Source-read openers; SQLite source opens native read-only | Protected whole-source access must reject restrictive object rules, through Core |
 | `db copy --to` | Explicit writer; remote compatibility notice, no new confirmation gate yet | Complete the published warning period before remote confirmation/Space refusal; OQ-15 remains an explicit exception |
-| `updateUrlConfig` | Legacy execution, warning-only compatibility period | Retire after at least two weeks of published notice; it is outside unified grants |
+| `updateUrlConfig` | Retired (fails closed with retirement error; opens no database and executes no SQL) | None; use `query run` for governed queries |
 | SQLite TUI | Native read-only data and schema handles | Unified protected-source authority; read-only is not permission to read every table |
 | Schema/scan/table metadata | Existing source-read paths and local capabilities | Apply the same connection and exact-object authority before live metadata I/O |
 | MCP saved TugQL | Existing structured policy path; optional exact-table SQLite profile binds one catalog, fixed principal and required policy files | Separate Agent identity/token, generic Core query/result contract and governed native acceptance remain open |

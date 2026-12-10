@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -10,10 +11,12 @@ import (
 	"github.com/datatug/datatug-cli/pkg/dbcopy"
 )
 
-// Retirement cannot start before the release carrying this notice is published.
-// These notices preserve the legacy behavior throughout its warning period.
-const legacySQLRetirementNotice = "Compatibility notice: updateUrlConfig is legacy SQL execution and will be retired only after at least two weeks of published warning. Use query run for read-only queries. This command is outside unified access grants; a reachable write credential remains its limit."
+// errLegacySQLRetired is returned unconditionally by updateUrlConfig now that
+// the unguarded legacy SQL execution path has been retired.
+var errLegacySQLRetired = errors.New("updateUrlConfig has been retired because unguarded legacy SQL execution is outside unified access grants; use `datatug query run` instead")
 
+// Retirement of remote db copy compatibility cannot start before the release
+// carrying this notice is published.
 const remoteCopyCompatibilityNotice = "Compatibility notice: remote db copy targets use reachable write credentials without an access grant or deadline (accident prevention only). After at least two weeks of published warning, a future release will require --confirm-write-target=<database> and refuse Space-recorded targets. That flag is not available in this release; local files and loopback targets remain unchanged."
 
 // This is a notice classifier, never an authorization or endpoint validator.

@@ -73,14 +73,19 @@ func TestCopyRecoveryWarnsBeforeCredentialOrNetworkAccess(t *testing.T) {
 	require.Equal(t, remoteCopyCompatibilityNotice+"\n", stderr.String())
 }
 
-func TestLegacySQLActionWarnsWithoutEchoingInputs(t *testing.T) {
+func TestLegacySQLActionFailsClosedWithoutEchoingInputs(t *testing.T) {
 	command := updateUrlConfigCommandArgs()
 	var stderr bytes.Buffer
 	command.SetErr(&stderr)
 	require.NoError(t, command.Flags().Set("query", "private-query-text"))
 	require.NoError(t, command.Flags().Set("consoleCommand-text", "private-command-text"))
 	require.NoError(t, command.Flags().Set("password", "private-password"))
-	// The mutually exclusive flags are rejected before any native opener.
-	require.Error(t, updateUrlConfigCommandAction(command, nil))
-	require.Equal(t, legacySQLRetirementNotice+"\n", stderr.String())
+	err := updateUrlConfigCommandAction(command, nil)
+	require.ErrorIs(t, err, errLegacySQLRetired)
+	require.Contains(t, err.Error(), "retired")
+	require.Contains(t, err.Error(), "datatug query run")
+	require.NotContains(t, err.Error(), "private-query-text")
+	require.NotContains(t, err.Error(), "private-command-text")
+	require.NotContains(t, err.Error(), "private-password")
+	require.Empty(t, stderr.String())
 }

@@ -2,8 +2,6 @@ package commands
 
 import (
 	"bytes"
-	"database/sql"
-	"database/sql/driver"
 	"errors"
 	"io"
 	"os"
@@ -214,20 +212,4 @@ func TestCovDDBCommandRejectsUnparseableURL(t *testing.T) {
 	// URL can hold a password and the parser's own text quotes it.
 	assert.Equal(t, "db url parse error: the argument is not a valid database URL", err.Error())
 	assert.Empty(t, out)
-}
-
-func TestCovDExecuteSQLColumnTypesError(t *testing.T) {
-	cov100eSetup(t)
-	cov100eRowsClosed = true
-	cov100eResults["q"] = cov100eResult{
-		cols:  []string{"id"},
-		types: []string{"INT"},
-		data:  [][]driver.Value{{int64(1)}},
-	}
-	covDSetVar(t, &executeSQLColumnTypes, func(*sql.Rows) ([]*sql.ColumnType, error) { return nil, errors.New("ct failed") })
-	v := cov100eCmd()
-	v.CommandText = "q"
-	err := v.Execute()
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "ct failed")
 }

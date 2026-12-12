@@ -93,7 +93,7 @@ jobs:
   strongo_workflow:
     permissions:
       contents: write
-    uses: strongo/cicd/.github/workflows/workflow.yml@b421c8e5d638264564da060349d4673903db4e2d # v1.27.4
+    uses: strongo/cicd/.github/workflows/workflow.yml@a88cb4123b43596617b7bd93891cf545e42763d4 # v1.27.5
     secrets:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GOPRIVATE_GITHUB_APP_PRIVATE_KEY: ${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}

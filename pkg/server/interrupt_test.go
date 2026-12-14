@@ -26,9 +26,11 @@ func TestServeHTTP_AnInterruptShutsTheServerDown(t *testing.T) {
 	stopped := make(chan struct{})
 	stopPipelineRuns = func(context.Context) error { close(stopped); return nil }
 	closed := make(chan struct{})
+	listening := make(chan struct{})
 	listenAndServeFn = func(srv *http.Server) error {
 		var once sync.Once
 		srv.RegisterOnShutdown(func() { once.Do(func() { close(closed) }) })
+		close(listening)
 		<-closed
 		return http.ErrServerClosed
 	}
@@ -39,6 +41,7 @@ func TestServeHTTP_AnInterruptShutsTheServerDown(t *testing.T) {
 	go func() {
 		served <- s.ServeHTTP(map[string]string{}, "localhost", 8989, unrestrictedTestSession(t), api.Capabilities{})
 	}()
+	<-listening
 	cancel()
 	select {
 	case err := <-served:

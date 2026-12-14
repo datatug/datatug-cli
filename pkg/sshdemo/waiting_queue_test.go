@@ -132,6 +132,34 @@ func TestQueueSkipsExpiredHeadOnRelease(t *testing.T) {
 	}
 }
 
+func TestQueueStopClosesWaiters(t *testing.T) {
+	slots := NewSlotManager(1, 3, DefaultUIDBase, IsolationProcess)
+	cfg := DefaultConfig()
+	now := time.Now()
+
+	active, _ := queueRequest(t, slots, cfg, "active", now)
+	_, waiting := queueRequest(t, slots, cfg, "waiting", now)
+	if waiting == nil {
+		t.Fatal("expected queued entry")
+	}
+
+	slots.stopQueue()
+
+	select {
+	case <-waiting.done:
+	default:
+		t.Fatal("queued waiter was not closed on shutdown")
+	}
+	if waiting.leaveReason != EndReasonShutdown {
+		t.Fatalf("leave reason %q, want %q", waiting.leaveReason, EndReasonShutdown)
+	}
+
+	slots.Release(active.slot)
+	if _, _, err := slots.admitOrQueue("late", cfg, now); err != ErrGlobalLimit {
+		t.Fatalf("closed queue returned %v", err)
+	}
+}
+
 func TestQueueScreen(t *testing.T) {
 	now := time.Date(2026, 1, 1, 13, 54, 19, 0, time.UTC)
 	for _, tc := range []struct {

@@ -7,7 +7,7 @@
     "integrity": "sha512-B+PcbuGiaf0e5I3uy4iO5tS3Abo+5w8JvZFzHMzQdq9yVwP836zJkw2+KCGOQ0r4TM1fuQi4JdnbuWjkS4aBvg==",
     "gitHead": "82221c0c8ce7661efa6771c9d461511b1650495f"
   },
-  "lockSHA256": "12e96a333fbabe307e6f4697c5d15e12a5f4107f36004df11d58dd1321511f88",
+  "lockSHA256": "0fd55d773b0373b131985e94336aef94fbb1b7f815cb3c8612e4aa1c83790ea2",
   "upstream": {
     "repository": "https://github.com/datatug/ai-plugin",
     "commit": "d4ff0c5beac346eb8ead527144630978c5052ff5",
@@ -69,7 +69,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "dae23c9fda6285ff51ba0804ec2801a0b8d41efb1276337c7acd7a23a8ae1e6d"
+      "sha256": "af249836197ff30540df5270957ae0ca7aa3993509e652eeaf047fcf66aac06c"
     },
     {
       "path": "scripts/build.mjs",

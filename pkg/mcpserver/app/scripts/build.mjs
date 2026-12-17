@@ -13,7 +13,7 @@ for (const file of upstream.files) {
 }
 const lock = JSON.parse(readFileSync(resolve(base, 'package-lock.json')));
 const sdk = lock.packages['node_modules/@modelcontextprotocol/ext-apps'];
-if (sdk.version !== '2.0.4' || sdk.integrity !== 'sha512-B+PcbuGiaf0e5I3uy4iO5tS3Abo+5w8JvZFzHMzQdq9yVwP836zJkw2+KCGOQ0r4TM1fuQi4JdnbuWjkS4aBvg==') throw Error('Unreviewed official SDK');
+if (sdk.version !== '2.2.0' || sdk.integrity !== 'sha512-7xYXgH9Zwk0pvHevUeeR6d7lOp4Ni3zE5HkyGLEA4dIQU9rVsscKlQQ3+qWSPx9rt2kH+xNJ64KllRUMf0epjQ==') throw Error('Unreviewed official SDK');
 const compiled = await build({ absWorkingDir: base, entryPoints: ['main.mjs'], bundle: true, write: false, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'inline', metafile: true, charset: 'utf8', treeShaking: true, drop: ['console'] });
 if (compiled.outputFiles.length !== 1) throw Error('Expected one offline script');
 const packages = [...new Set(Object.keys(compiled.metafile.inputs).filter(path => path.includes('node_modules/')).map(path => {

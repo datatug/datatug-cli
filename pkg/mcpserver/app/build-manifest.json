@@ -3,11 +3,11 @@
   "consoleCallsRemoved": true,
   "sdk": {
     "name": "@modelcontextprotocol/ext-apps",
-    "version": "2.0.4",
-    "integrity": "sha512-B+PcbuGiaf0e5I3uy4iO5tS3Abo+5w8JvZFzHMzQdq9yVwP836zJkw2+KCGOQ0r4TM1fuQi4JdnbuWjkS4aBvg==",
+    "version": "2.2.0",
+    "integrity": "sha512-7xYXgH9Zwk0pvHevUeeR6d7lOp4Ni3zE5HkyGLEA4dIQU9rVsscKlQQ3+qWSPx9rt2kH+xNJ64KllRUMf0epjQ==",
     "gitHead": "82221c0c8ce7661efa6771c9d461511b1650495f"
   },
-  "lockSHA256": "ce9f8ed645254e2861b49d2ce9fc1ffb3332751a7ae8fd67a24b6b899e326f88",
+  "lockSHA256": "41162304342a857cc77d27609f8f425c3ec0bb294d5f7aa30b1119924a780984",
   "upstream": {
     "repository": "https://github.com/datatug/ai-plugin",
     "commit": "d4ff0c5beac346eb8ead527144630978c5052ff5",
@@ -33,8 +33,8 @@
     },
     {
       "name": "@modelcontextprotocol/ext-apps",
-      "version": "2.0.4",
-      "integrity": "sha512-B+PcbuGiaf0e5I3uy4iO5tS3Abo+5w8JvZFzHMzQdq9yVwP836zJkw2+KCGOQ0r4TM1fuQi4JdnbuWjkS4aBvg=="
+      "version": "2.2.0",
+      "integrity": "sha512-7xYXgH9Zwk0pvHevUeeR6d7lOp4Ni3zE5HkyGLEA4dIQU9rVsscKlQQ3+qWSPx9rt2kH+xNJ64KllRUMf0epjQ=="
     },
     {
       "name": "@opentelemetry/api",
@@ -74,11 +74,11 @@
     },
     {
       "path": "package.json",
-      "sha256": "a4f0d874537aa0b7ca33f2b48941effcc713254afa5b91d2ad1789b886177aac"
+      "sha256": "3f6740ba88f818839916bfad5d465c4bdd6219799233551fee6a0b9eb6aa7445"
     },
     {
       "path": "scripts/build.mjs",
-      "sha256": "10daa4879f16b55ccfd534355372ee4e854b60868f98942af6ca96b2a485d1d3"
+      "sha256": "debbcc18414e9639a5823738aa3229fcdd88d765be58a440edee8446677b29dc"
     },
     {
       "path": "state.mjs",
@@ -105,6 +105,6 @@
       "sha256": "09ebd3dd6a4280f5868d4bb49e04cfdb8762e0653895aef9963e9b72b77e5b0d"
     }
   ],
-  "htmlSHA256": "6cb602e3fc8067b292433b88b267f0ea18068bfe9759798ad25ad6dbc6aeac89",
-  "htmlBytes": 577350
+  "htmlSHA256": "69191c5508c8e7960d5bec5bd46e8d603df389d154682b77e4aae447018da9af",
+  "htmlBytes": 298626
 }

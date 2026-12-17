@@ -7,7 +7,7 @@
     "integrity": "sha512-7xYXgH9Zwk0pvHevUeeR6d7lOp4Ni3zE5HkyGLEA4dIQU9rVsscKlQQ3+qWSPx9rt2kH+xNJ64KllRUMf0epjQ==",
     "gitHead": "82221c0c8ce7661efa6771c9d461511b1650495f"
   },
-  "lockSHA256": "41162304342a857cc77d27609f8f425c3ec0bb294d5f7aa30b1119924a780984",
+  "lockSHA256": "7b019f660038a0aae101bb3f7320e3321a3ac2617b5ec34e804078cf3a01e89d",
   "upstream": {
     "repository": "https://github.com/datatug/ai-plugin",
     "commit": "d4ff0c5beac346eb8ead527144630978c5052ff5",
@@ -28,8 +28,8 @@
     },
     {
       "name": "@modelcontextprotocol/core",
-      "version": "2.5.0",
-      "integrity": "sha512-rnEcZtyZm/TLb0jmeeHpq4vRGFqUWjwx/6Jrlp3Bd41xAIDD6V27h8E+551bI6NjRIBybN74dUA5rWdKlKeD4A=="
+      "version": "2.6.0",
+      "integrity": "sha512-FQ6rdYfD52Nn+wQCUYi+QpHNvFfiBobEcWyUYsWCo4gbmwHoaDwaTTjRQccRW7d4MtfQgdG1JlNlkGh5OzR5bA=="
     },
     {
       "name": "@modelcontextprotocol/ext-apps",
@@ -74,7 +74,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "3f6740ba88f818839916bfad5d465c4bdd6219799233551fee6a0b9eb6aa7445"
+      "sha256": "b91c2b1e409bf91abf92725db0e392fd05f761c993edbf5e5a3ca2cb2ecd5154"
     },
     {
       "path": "scripts/build.mjs",
@@ -105,6 +105,6 @@
       "sha256": "09ebd3dd6a4280f5868d4bb49e04cfdb8762e0653895aef9963e9b72b77e5b0d"
     }
   ],
-  "htmlSHA256": "69191c5508c8e7960d5bec5bd46e8d603df389d154682b77e4aae447018da9af",
-  "htmlBytes": 298626
+  "htmlSHA256": "0c637632264b64a1d452805b29b45a026605e9d409a3523521d6d43a4ec14938",
+  "htmlBytes": 310882
 }

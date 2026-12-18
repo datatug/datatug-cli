@@ -7,7 +7,7 @@
     "integrity": "sha512-7xYXgH9Zwk0pvHevUeeR6d7lOp4Ni3zE5HkyGLEA4dIQU9rVsscKlQQ3+qWSPx9rt2kH+xNJ64KllRUMf0epjQ==",
     "gitHead": "82221c0c8ce7661efa6771c9d461511b1650495f"
   },
-  "lockSHA256": "e3098a7fdf24ab4486355bb910bac80bccadac7e4015a7c2fcdd4d3f7e6f2db1",
+  "lockSHA256": "154a9a1dfb34441d3452cac26a7a8011862b30987fb0e5f8c111e597b560c351",
   "upstream": {
     "repository": "https://github.com/datatug/ai-plugin",
     "commit": "d4ff0c5beac346eb8ead527144630978c5052ff5",
@@ -23,8 +23,8 @@
   "bundledPackages": [
     {
       "name": "@modelcontextprotocol/client",
-      "version": "2.5.0",
-      "integrity": "sha512-timRBD/kfCcYsLoo8IVonaNJmMx5HHBe74gpdCqShZwykkW9XyhUXbvO6M6Fq1KYrs3bOnJ8VKw36hji8lSscQ=="
+      "version": "2.6.0",
+      "integrity": "sha512-I7lOxh0EitQQ8NkzuA7uQ5iF2adnJerxi0TVoLm5ARl7SnlrzpxeO6oH5QjedITWgndGT/j1gJJeUDLbqPOY3A=="
     },
     {
       "name": "@modelcontextprotocol/core",
@@ -74,7 +74,7 @@
     },
     {
       "path": "package.json",
-      "sha256": "69befa54d67bc223af8068c9d4fa90bbe9f5dd4423de8933099fed8689ac879e"
+      "sha256": "4d6f002c7cde1e686e81783afed5e664b5ec4afd2bc032a36b3d91e822b8ac89"
     },
     {
       "path": "scripts/build.mjs",
@@ -105,6 +105,6 @@
       "sha256": "09ebd3dd6a4280f5868d4bb49e04cfdb8762e0653895aef9963e9b72b77e5b0d"
     }
   ],
-  "htmlSHA256": "0c637632264b64a1d452805b29b45a026605e9d409a3523521d6d43a4ec14938",
-  "htmlBytes": 310882
+  "htmlSHA256": "7abaa785989cc9832f054f425b0c7d184a4e6e312392470a5d6000a586f7a8fc",
+  "htmlBytes": 300661
 }

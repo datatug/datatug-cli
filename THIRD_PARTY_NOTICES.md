@@ -97,7 +97,7 @@ this Commons Clause License Condition notice.
 
 These exact files ship in the offline resource. Published MCP package license files include the project relicensing transition notice and both applicable license texts; they are reproduced in full below.
 
-## @modelcontextprotocol/client@2.5.0
+## @modelcontextprotocol/client@2.6.0
 
 The MCP project is undergoing a licensing transition from the MIT License to the Apache License, Version 2.0 ("Apache-2.0"). All new code and specification contributions to the project are licensed under Apache-2.0. Documentation contributions (excluding specifications) are licensed under CC-BY-4.0.
 

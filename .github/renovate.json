@@ -2,5 +2,15 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "github>dal-go/dalgo-renovate-config"
+  ],
+  "packageRules": [
+    {
+      "description": "Group non-major npm updates into one PR so concurrent npm updates do not race and conflict on package.json / pnpm-lock.yaml.",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest"],
+      "groupName": "npm non-major dependencies",
+      "groupSlug": "npm-non-major",
+      "automerge": true
+    }
   ]
 }

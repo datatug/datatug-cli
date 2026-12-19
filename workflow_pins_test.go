@@ -51,26 +51,35 @@ func TestPinnedAction(t *testing.T) {
 
 func TestRefreshRepairRunsOnlyTrustedCode(t *testing.T) {
 	const file = "renovate-copilot-fix.yml"
-	job := readWorkflow(t, file).Jobs["refresh-repair"]
+	wf := readWorkflow(t, file)
+	fix := map[string]string{"actions": "read", "contents": "read", "issues": "write", "pull-requests": "read"}
+	if !reflect.DeepEqual(wf.Jobs["request-fix"].Permissions, fix) {
+		t.Fatal("only request-fix needs issue write access")
+	}
+	job := wf.Jobs["refresh-repair"]
 	for _, guard := range []string{
 		"github.event_name == 'workflow_run'",
+		"github.event.workflow_run.conclusion == 'success'",
 		"github.event.workflow_run.head_repository.full_name == github.repository",
 		"github.event.workflow_run.path == '.github/workflows/golangci.yml'",
+		"github.event.workflow_run.path == '.github/workflows/go-github-major-migration.lock.yml'",
+		"github.event.workflow_run.event == 'pull_request'",
+		"startsWith(github.event.workflow_run.head_branch, 'renovate/')",
+		"github.event.workflow_run.event == 'push'",
+		"github.event.workflow_run.head_branch == github.event.repository.default_branch",
 	} {
 		if !strings.Contains(job.If, guard) {
 			t.Fatalf("missing refresh guard %s", guard)
 		}
 	}
 	want := map[string]string{"contents": "read", "checks": "read", "pull-requests": "read"}
-	if !reflect.DeepEqual(job.Permissions, want) || len(job.Steps) != 2 {
-		t.Fatal("repair refresh must only check out trusted code and run it with read-only workflow permissions")
+	if !reflect.DeepEqual(job.Permissions, want) || len(job.Steps) != 1 {
+		t.Fatal("repair refresh must run a single trusted action with read-only workflow permissions")
 	}
-	checkout, run := job.Steps[0], job.Steps[1]
-	if !pinnedAction(checkout.Uses, "actions/checkout") || checkout.With["ref"] != "${{ github.sha }}" ||
-		checkout.With["persist-credentials"] != "false" || checkout.With["sparse-checkout"] != "scripts" {
-		t.Fatal("refresh must check out only default-branch scripts without saved credentials")
-	}
-	if run.Run != "python3 scripts/refresh_renovate.py" || run.Env["UPDATE_TOKEN"] != "${{ secrets.COPILOT_TRIGGER_TOKEN }}" {
-		t.Fatal("only the trusted refresh script should receive the PR-write token")
+	step := job.Steps[0]
+	if !pinnedAction(step.Uses, "sneat-co/cicd/actions/renovate-copilot-refresh") ||
+		step.With["copilot-trigger-token"] != "${{ secrets.COPILOT_TRIGGER_TOKEN }}" ||
+		step.With["required-check"] != "ci-ok" {
+		t.Fatal("only the pinned shared action may update a repaired PR after ci-ok")
 	}
 }

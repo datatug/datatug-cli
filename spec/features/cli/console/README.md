@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Planned
 ---
 
@@ -102,4 +102,4 @@ Running `datatug projects` outside the console produces the same stdout as typin
 - Should this feature be deferred until the [CLI parent's command-naming migration](../README.md#outstanding-questions) lands, so the console only ever sees the canonical naming?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

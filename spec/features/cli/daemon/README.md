@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -187,3 +187,6 @@ For a stored result, `daemon url --result <id> --view=sources --row 2` prints `<
 ## Open Questions
 
 - How does the daemon obtain a principal when a policy set exists (`--as`/`--role`/`--group` on `daemon start`, remembered in `daemon.json`)? Today it names none, so `start` fails with `startError: policy-principal-required`. Recommendation: `daemon start --as/--role/--group`, persisted in `daemon.json` and passed through to `serve`, with the `--client` wrapper reusing the recorded one.
+
+---
+*This document follows the https://specscore.org/feature-specification*

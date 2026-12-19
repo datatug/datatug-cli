@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Planned
 ---
 
@@ -141,4 +141,4 @@ The connection opened by `datatug db` MUST be read-only. Verifiable by attemptin
 - Should this command eventually be renamed `datatug open <url>` for consistency with the verb-subcommand convention? Today `db` is a noun used as a verb.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -157,4 +157,4 @@ Running with `--password secret123` does NOT produce any line containing `secret
 - Should the command support `--file <path-to-sql>` to read the SQL from disk instead of a flag value?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

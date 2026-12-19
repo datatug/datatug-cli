@@ -1,10 +1,11 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
 # Feature: Public SSH demo of the DataTug terminal workspace
 
+> [SpecsCore.**Studio**](https://specscore.studio): | [Explore](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/ssh-demo?op=explore) | [Edit](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/ssh-demo?op=edit) | [Ask question](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/ssh-demo?op=ask) | [Request change](https://specscore.studio/app/github.com/datatug/datatug-cli/spec/features/ssh-demo?op=request-change) |
 **Status:** Implementing
 **Source Ideas:** —
 
@@ -234,3 +235,6 @@ Restarting or redeploying the container keeps the same host key fingerprint. `--
 ## Open Questions
 
 - Port 22: needs the operator to move administrative sshd or add an address (founder: port 2222 first).
+
+---
+*This document follows the https://specscore.org/feature-specification*

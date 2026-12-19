@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -220,4 +220,4 @@ Every AC above is CLI-observable (exit code, stdout, and on-disk files), so all 
 - [semantic-field-types-currency-as-constrained-string-via-extends](../../../ideas/seeds/semantic-field-types-currency-as-constrained-string-via-extends.md) — captured 2026-06-04 by specstudio:implement
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

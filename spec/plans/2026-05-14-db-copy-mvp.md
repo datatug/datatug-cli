@@ -374,4 +374,4 @@ Implements AC `sqlite-to-ingitdb-chinook-roundtrip` and `ingitdb-to-sqlite-chino
 
 ---
 
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

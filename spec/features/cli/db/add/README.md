@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -175,3 +175,6 @@ When the environment file cannot be saved, the catalog file and the descriptor t
 ## Open Questions
 
 - Should `db add` also take `--directory` for a project folder that is not registered (as `show` does)? Today the registered project is the one form, as the callers register their projects first.
+
+---
+*This document follows the https://specscore.org/feature-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -216,4 +216,4 @@ Every command and every output block of the quick start of the README is run by 
 - Indexes and referenced-by are not listed (referenced-by is derived by the reader from the foreign keys of all tables). A scan does not yet write the foreign keys file, so `show` lists keys only for a project that holds one.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

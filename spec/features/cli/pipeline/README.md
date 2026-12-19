@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
@@ -82,4 +82,4 @@ A run reads only what its query nodes name, under the session's policies. Pipeli
 - Approval of this Feature is pending: it was written with the implementation.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

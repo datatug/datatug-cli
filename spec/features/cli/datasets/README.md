@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -86,4 +86,4 @@ A project with no datasets produces zero stdout lines and exits `0`.
 - Should the list be sorted alphabetically by default, with `--no-sort` to preserve insertion order? Users typing one line per dataset usually want stable, sorted output.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

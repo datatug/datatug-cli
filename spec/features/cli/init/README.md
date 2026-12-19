@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -130,4 +130,4 @@ The created project file contains a `Created.At` timestamp within a small delta 
 - The implementation contains a large block of commented-out database-bootstrap code dating from earlier behavior. Should the spec retain a placeholder for that flow or formally remove it?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

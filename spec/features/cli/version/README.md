@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Planned
 ---
 
@@ -166,4 +166,4 @@ A `datatug` binary built without `-ldflags` exits `0` and prints `dev` for the f
 Resolved by this amendment: the injected vars live in `github.com/strongo/buildinfo` (not a datatug-local package), `.goreleaser.yaml` already injects them, and `--json` is now specified (see [REQ: json-output](#req-json-output)) rather than open.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

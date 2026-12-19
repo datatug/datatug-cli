@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Draft
 ---
 
@@ -56,3 +56,6 @@ Cover narrow and wide windows, empty and large RecordSets, macOS Option keys, mo
 
 - Which terminal emulators should be mandatory in the first acceptance pass?
 - Which journeys can be automated without losing the ability to inspect real terminal behavior?
+
+---
+*This document follows the https://specscore.org/idea-specification*

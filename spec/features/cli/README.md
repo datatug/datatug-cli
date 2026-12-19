@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -263,4 +263,4 @@ A test fails when any event gains or loses a field.
 - `datatug --version` / `-v` is not currently wired (the urfave/cli v3 default would expose them, but the build does not inject version metadata via ldflags). Should the [version/](version/README.md) feature spec drive that wiring?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -210,4 +210,4 @@ Status and outcome values are not CLI-invented; they are exactly the hub Feature
 - Should `datatug incident` also accept a hosted profile URL (`--server <url>`) so a caller can point the CLI at a remote `datatug serve` instead of a local project, ahead of the hosted-collaboration track (product-family.md B2/B3)? Tracked as NEXT, not MVP; this Feature assumes a local project (or a `datatug serve` on `localhost`) for every verb above.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

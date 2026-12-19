@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -324,4 +324,4 @@ Given a terminal with uncertain modified-arrow/function-key delivery, searchable
 - **Deferred follow-ups:** exact selected-result browser addressing and nested Inspect ancestor paths require separate specifications before implementation. Broader server derivation/reaggregation support must retain exact preview, policy and refusal guarantees.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

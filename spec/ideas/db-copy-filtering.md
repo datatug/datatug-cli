@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Approved
 ---
 
@@ -90,4 +90,4 @@ A three-week spike landing all four subsetting axes against Chinook on both supp
 - **Spec status of `db copy`'s existing ACs after this lands.** They become "with no filtering flags" baseline ACs; the new ACs cover the filtered cases. Cross-reference cleanup at Feature-spec time.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

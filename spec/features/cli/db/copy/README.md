@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implemented
 ---
 
@@ -764,4 +764,7 @@ A SQLite or inGitDB target accepts source names under its existing rules, includ
 
 ---
 
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*
+
+---
+*This document follows the https://specscore.org/feature-specification*

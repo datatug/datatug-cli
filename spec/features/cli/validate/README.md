@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -133,4 +133,4 @@ On a clone of `datatug/datatug-demo-project` whose `demo-project-1` summary is o
 - The CLI flag is `--dir`/`-d` rather than the shared `--project`/`-p` / `--dir`/`-d` pair other commands use. Should `validate` accept `--project <id>` as well, for symmetry?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

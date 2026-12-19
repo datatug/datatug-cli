@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Implemented
 ---
 
@@ -96,3 +96,6 @@ None requiring a founder decision. Technical integration assumptions above are s
 ### Delivery evidence and stage gates
 
 Design adversarial review first; fix findings and obtain an exact-artifact verdict before promoting to Feature/Plan. Review that formal specification independently before source implementation. Then adversarial implementation review, targeted tests, official-host real browser E2E, exact-head CI and parent-owned WB landing/release. Repeat child-process and official-host acceptance with the exact public release binary before documenting public availability. Website instructions must match tested host support, privacy distinction, installation and limitations; do not modify unrelated demo CTA flags. No unsupported database E2E, TugQL completion, universal host support or public release claim follows from unit tests. Parent owns publication and cleanup. This artifact remains Draft until reviewed.
+
+---
+*This document follows the https://specscore.org/idea-specification*

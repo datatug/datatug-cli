@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -129,4 +129,4 @@ YAML and JSON output MUST be encoded as a list of objects, where each object map
 - Command name MUST eventually be `datatug dataset data`. When does that rename land?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

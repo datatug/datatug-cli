@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Implemented
 ---
 
@@ -89,4 +89,4 @@ A focused spike landing the **minimum verb set** to: create **multiple entities 
 - Does `datatug validate` itself regenerate (fix) the derived copy, or only detect drift while a separate verb rebuilds it?
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

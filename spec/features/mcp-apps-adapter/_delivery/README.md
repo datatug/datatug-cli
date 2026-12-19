@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/features-index-specification
+format: https://specscore.org/features-index-specification
 ---
 
 # MCP Apps delivery evidence
@@ -143,4 +143,4 @@ Recap review r1 caught aggregate-value wording in the execution narrator. The or
 Website full post-merge CI subsequently passed; its original pending snapshot remains unchanged. Exact CLI4e Go CI, automatic release and supplemental v0.113.0 acceptance passed. The lifecycle confirmation above records the later transition; final WB publication and cleanup completion remain separate. The [independent website live-evidence review](review-website-live-r1.md) personally verified the three deploys and11 live page receipts, preserved the pending post-merge CI distinction, and reported zero findings.
 
 ---
-*This document follows the https://specscore.md/features-index-specification*
+*This document follows the https://specscore.org/features-index-specification*

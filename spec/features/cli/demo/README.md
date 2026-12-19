@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -145,4 +145,4 @@ If `chinook-local.sqlite` is truncated to zero bytes, the next `datatug demo` ru
 - The implementation leaks `defer` patterns that close response bodies after writing (correct) but does not check write/close errors on the SQLite files. Should this be fixed in the same release as the spec?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

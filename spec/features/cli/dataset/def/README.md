@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -99,4 +99,4 @@ The dataset definition MUST be loaded via `store.LoadRecordsetDefinition(ctx, id
 - Should the printed `id` line be omitted when the on-disk definition already contains it, to avoid the current implementation's explicit override?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

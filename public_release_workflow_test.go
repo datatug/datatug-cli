@@ -56,7 +56,7 @@ func TestPublicReleasePublisherUsesExactRepositoryAppToken(t *testing.T) {
 		}
 		if step.ID == "public-release-token" {
 			tokenFound = true
-			if step.Uses != "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc" {
+			if step.Uses != "actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e" {
 				t.Fatalf("unpinned App action: %s", step.Uses)
 			}
 			want := map[string]string{"client-id": "Iv23li26w131Kv6u3IdM", "private-key": "${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}", "owner": "datatug", "repositories": "datatug", "permission-contents": "write"}

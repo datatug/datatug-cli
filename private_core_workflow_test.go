@@ -14,7 +14,7 @@ func TestPrivateCoreCredentialMatchesOnlyExactRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	action := string(data)
-	for _, value := range []string{"uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc", "client-id: Iv23li26w131Kv6u3IdM", "owner: datatug", "repositories: datatug-core", "permission-contents: read"} {
+	for _, value := range []string{"uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e", "client-id: Iv23li26w131Kv6u3IdM", "owner: datatug", "repositories: datatug-core", "permission-contents: read"} {
 		if !strings.Contains(action, value) {
 			t.Fatalf("missing scoped App input %s", value)
 		}

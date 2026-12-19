@@ -47,3 +47,37 @@ jobs:
           copilot-trigger-token: ${{ secrets.COPILOT_TRIGGER_TOKEN }}
           check-hint: "go vet ./... && go test ./..."
           pr: ${{ inputs.pr }}
+
+  # Renovate leaves edited branches alone. After a successful repair, or
+  # when main advances later, preserve the fix and let strict CI run again.
+  refresh-repair:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.path == '.github/workflows/golangci.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      ((github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        startsWith(github.event.workflow_run.head_branch, 'renovate/')) ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
+    steps:
+      # workflow_run's github.sha is trusted default-branch code. Never
+      # check out the triggering branch or download its artifacts here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Update eligible branches without changing auto-merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # PR-write PAT so synchronize starts CI without manual approval.
+          UPDATE_TOKEN: ${{ secrets.COPILOT_TRIGGER_TOKEN }}
+          PR_HEAD: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_sha || '' }}
+        run: python3 scripts/refresh_renovate.py

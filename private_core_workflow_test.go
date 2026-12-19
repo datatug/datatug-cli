@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestPrivateCoreCredentialMatchesOnlyExactRepository(t *testing.T) {
@@ -13,8 +15,18 @@ func TestPrivateCoreCredentialMatchesOnlyExactRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var composite struct {
+		Runs workflowJob `yaml:"runs"`
+	}
+	if err := yaml.Unmarshal(data, &composite); err != nil {
+		t.Fatal(err)
+	}
+	steps := composite.Runs.Steps
+	if len(steps) == 0 || steps[0].ID != "core" || steps[0].Uses != appTokenPin(t) {
+		t.Fatal("private Core must mint its token with the same pinned action as the package publisher")
+	}
 	action := string(data)
-	for _, value := range []string{"uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e", "client-id: Iv23li26w131Kv6u3IdM", "owner: datatug", "repositories: datatug-core", "permission-contents: read"} {
+	for _, value := range []string{"client-id: Iv23li26w131Kv6u3IdM", "owner: datatug", "repositories: datatug-core", "permission-contents: read"} {
 		if !strings.Contains(action, value) {
 			t.Fatalf("missing scoped App input %s", value)
 		}

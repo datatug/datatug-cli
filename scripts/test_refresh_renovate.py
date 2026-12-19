@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
@@ -11,6 +12,10 @@ from refresh_renovate import main, refresh
 
 class RefreshTest(unittest.TestCase):
     def setUp(self):
+        # Expected warning/error annotations must not annotate the test run.
+        output = patch("builtins.print")
+        output.start()
+        self.addCleanup(output.stop)
         self.pr = {
             "number": 699, "state": "open", "draft": False, "labels": [],
             "user": {"login": "renovate[bot]"},
@@ -49,6 +54,7 @@ class RefreshTest(unittest.TestCase):
             {"state": "closed"}, {"draft": True}, {"auto_merge": None},
             {"auto_merge": {"enabled_by": {"login": "someone"}}},
             {"labels": [{"name": "renovate-needs-human"}]}, {"user": {"login": "human"}},
+            {"head": dict(self.pr["head"], repo=None)},
             {"head": dict(self.pr["head"], repo={"id": 2})},
             {"head": dict(self.pr["head"], ref="feature")},
             {"base": dict(self.pr["base"], ref="other")},
@@ -78,6 +84,38 @@ class RefreshTest(unittest.TestCase):
         self.api["compare/main...fixed?per_page=1"]["behind_by"] = 0
         self.run_refresh().assert_not_called()
 
+    def test_direct_copilot_and_incomplete_history(self):
+        self.fix["author"]["login"] = "Copilot"
+        self.fix["commit"]["message"] = "fix"
+        self.run_refresh().assert_called_once()
+        self.fix["sha"] = "older"
+        self.run_refresh().assert_not_called()
+
+    def test_conflict_or_ambiguous_checks(self):
+        self.api["pulls/699"]["mergeable"] = False
+        self.run_refresh().assert_not_called()
+        self.api["pulls/699"]["mergeable"] = True
+        self.api["commits/fixed/check-runs?check_name=ci-ok&filter=latest"]["check_runs"].append(self.gate)
+        self.run_refresh().assert_not_called()
+
+    def test_concurrent_update_only_tolerated_when_head_changes(self):
+        def race(path, head):
+            self.api[path] = dict(self.pr, head=dict(self.pr["head"], sha="updated"))
+            raise subprocess.CalledProcessError(1, "gh")
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            refresh(self.pr, self.api.__getitem__, Mock(side_effect=subprocess.CalledProcessError(1, "gh")))
+        refresh(self.pr, self.api.__getitem__, race)
+
+    def test_sweep_continues_after_failure(self):
+        with patch.dict(os.environ, GITHUB_REPOSITORY="org/repo", UPDATE_TOKEN="test", PR_HEAD=""), \
+                patch("subprocess.check_output", return_value=json.dumps([[self.pr, self.pr]])), \
+                patch("refresh_renovate.refresh", side_effect=[subprocess.CalledProcessError(1, "gh"), None]) as run:
+            with self.assertRaises(SystemExit) as result:
+                main()
+            self.assertEqual(result.exception.code, 1)
+            self.assertEqual(run.call_count, 2)
+
     def test_only_write_is_pinned_branch_update(self):
         def read(cmd):
             self.assertNotIn("UPDATE_TOKEN", os.environ)
@@ -89,6 +127,11 @@ class RefreshTest(unittest.TestCase):
             return json.dumps(self.api[path])
 
         env = dict(GITHUB_REPOSITORY="org/repo", UPDATE_TOKEN="pr-write", GH_TOKEN="read-only")
+        with patch.dict(os.environ, env, UPDATE_TOKEN="", PR_HEAD=""), \
+                patch("subprocess.check_output", side_effect=read), patch("subprocess.run") as write:
+            with self.assertRaisesRegex(SystemExit, "COPILOT_TRIGGER_TOKEN"):
+                main()
+            write.assert_not_called()
         for target in ("older", "fixed", ""):
             with patch.dict(os.environ, env, PR_HEAD=target), \
                     patch("subprocess.check_output", side_effect=read), patch("subprocess.run") as write:

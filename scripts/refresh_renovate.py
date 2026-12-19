@@ -48,14 +48,26 @@ def refresh(pr, get, update):
         return
     checks = get(f"commits/{head}/check-runs?check_name=ci-ok&filter=latest")
     gates = [run for run in checks["check_runs"] if run["app"]["id"] == ACTIONS_APP_ID]
+    if len(gates) > 1:
+        print(f"::warning::{path} has multiple Actions ci-ok checks, skipping refresh")
     if len(gates) != 1 or gates[0]["conclusion"] != "success":
         return
     if not get(f"compare/main...{head}?per_page=1")["behind_by"]:
         return
     # Recheck opt-in just before the write. GitHub rejects a changed head
     # atomically and refuses conflicts. Only GitHub's auto-merge may land it.
-    if eligible(get(path), head):
+    current = get(path)
+    if not eligible(current, head):
+        return
+    if current.get("mergeable") is False:
+        print(f"::warning::{path} conflicts with main, manual resolution required")
+        return
+    try:
         update(path, head)
+    except subprocess.CalledProcessError:
+        # A concurrent main sweep and repair run can see the same head.
+        if eligible(get(path), head):
+            raise
 
 
 def main():

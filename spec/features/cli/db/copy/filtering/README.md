@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -418,4 +418,4 @@ From the source Idea:
 - **`dalgo-query-projection` sibling Idea filing.** The deferred column-subsetting work needs a formal Idea in `dal-go/dalgo/spec/ideas/dalgo-query-projection.md` proposing `QueryBuilder.SelectFields(...dal.FieldName)`. Not blocking this Feature's MVP, but blocks the follow-up `cli/db/copy/filtering/columns/` Feature.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

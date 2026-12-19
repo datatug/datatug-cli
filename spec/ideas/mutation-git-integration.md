@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Implemented
 ---
 
@@ -72,4 +72,4 @@ A focused spike: the shared `--git` flag + helper (built on **go-git**), wired i
 _Resolved during ideation:_ implementation uses **go-git** (not shelling to `git`); MVP ships `none|stage` only; a partial `--continue-on-error` batch stages exactly the files actually written; a standalone `datatug git commit` command is **not** pursued (a new proposal, not existing in code or specs — see Not Doing).
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

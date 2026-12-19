@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Stable
 ---
 
@@ -115,4 +115,4 @@ Every AC above is CLI-observable (exit code, stderr message, git index / commit 
 - (Deferred to the `commit` phase) The commit-message format/convention and how a command supplies its auto-summary; whether `commit` runs configured git hooks (e.g. the demo's `.git-hooks/pre-commit`) and what happens if a hook fails.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

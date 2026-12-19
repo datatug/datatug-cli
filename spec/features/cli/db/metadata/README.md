@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -152,4 +152,4 @@ No output of these commands contains `$key` or `__dalgo_record_id`.
 - Which provider reports table size cheaply without a catalog query DALgo does not expose (phase 3 decides)?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

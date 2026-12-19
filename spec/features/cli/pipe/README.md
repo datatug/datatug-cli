@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
@@ -60,4 +60,4 @@ Every subcommand MUST accept `--json` and then print one JSON document on stdout
 - Approval of this Feature is pending: it was written with the implementation.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

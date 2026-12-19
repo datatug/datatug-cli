@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Draft
 ---
 
@@ -708,4 +708,4 @@ Decisions needed from the founder; each has a recommendation that the spec alrea
 Not founder decisions (resolved in this spec, listed so a reviewer can challenge them): restore always needs `--to`; `--fail-on-warning` exits `1`, not `3`; backups are not gated by query access policies; v1 never deletes backed-up data (retention is a later Feature); git destinations keep all history; chain concurrency uses create-only manifests, not leases.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

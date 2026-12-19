@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -116,4 +116,4 @@ Against a query whose file declares a required integer parameter and an optional
 - Should `queries run <id>` execute the query and stream rows, or should that go through [`execute`](../execute/README.md)?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

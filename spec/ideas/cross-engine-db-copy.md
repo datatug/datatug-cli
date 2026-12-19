@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Approved
 ---
 
@@ -80,4 +80,4 @@ A focused spike landing `datatug db copy --from <url> --to <url>` with three E2E
 - **`dalgo2ingitdb` parallel-write safety.** SQLite is known unsafe-for-concurrent-writers; PostgreSQL is fine; `dalgo2ingitdb` writing many table files in parallel to a single working tree is unproven. Stress-test before claiming `dalgo2ingitdb` is concurrent-safe; until then it advertises `concurrent=false`.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

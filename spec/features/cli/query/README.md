@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -468,3 +468,6 @@ Deferred — no `specscore rehearse` scenarios yet; the command tests below are 
 ## Open Questions
 
 - Should the report also be available as JSON (`--report json`)? `Line` already carries the structure; expose it once a consumer asks.
+
+---
+*This document follows the https://specscore.org/feature-specification*

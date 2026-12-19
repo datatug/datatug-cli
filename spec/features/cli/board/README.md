@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -126,4 +126,4 @@ A project with a board file that is not JSON exits `1` with a message that names
 - Should `board show <id>` (a board's cards and parameters) be the next verb, or do boards stay a Web UI concern?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

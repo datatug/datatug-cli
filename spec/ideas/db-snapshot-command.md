@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Approved
 ---
 
@@ -86,4 +86,4 @@ A two-week spike landing `datatug db snapshot --project X --db Y --env Z` end-to
 - **`db restore` framing.** When the future Idea is filed, should it be `db restore` (verb-symmetric with snapshot) or `db apply` (broader semantic)? Out of scope here; flag for the future Idea's intake.
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

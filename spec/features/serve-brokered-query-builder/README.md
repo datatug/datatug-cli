@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -260,4 +260,4 @@ Every AC has a concrete daemon surface (MCP tools, HTTP/WS endpoints, in-memory 
 - Whether the TugQL-YAML schema is owned here or in `datatug-go-models` (shared with the AST definition).
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

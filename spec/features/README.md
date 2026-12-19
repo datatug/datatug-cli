@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/features-index-specification
+format: https://specscore.org/features-index-specification
 ---
 
 # datatug-cli Features
@@ -17,7 +17,7 @@ Features of the `datatug` CLI.
 | [Chat FK JOIN exploration](chat-fk-join-exploration/README.md) | Draft | — | Discover and apply deterministic foreign-key joins from DataTug Chat RecordSets. |
 | [Chat RecordSet charts and adaptive views](chat-recordset-adaptive-charts/README.md) | Draft | — | An immutable Chat RecordSet exposes its table, deterministic chart candidates, and a scrollable current-row inspector. The latter two views share space with the table when the terminal is wide enough and take the main pane when narrow. |
 | [Unified terminal workspace and API observability](unified-tui/README.md) | Stable | — | A single terminal workspace supports Explore, chat, result grids, record inspection and live API observability. The workspace and the five follow-up UX additions shipped in DataTug CLI v0.73.0; dialog mouse-boundary repairs shipped in v0.73.1. This specification retains the accepted behavior and records the verified supported choices. The implementation inventory maps all 16 plan tasks to released source, tests, delivery and evidence limits. |
-| [Public SSH demo](ssh-demo/README.md) | Implementing | — | Try the DataTug terminal workspace over SSH, with temporary visitor workspaces and optional saves to a GitHub fork. |
+| [Public SSH demo of the DataTug terminal workspace](ssh-demo/README.md) | Implementing | — | `ssh -p 2222 demo.datatug.app` gives any visitor the real DataTug terminal workspace on the demo project, with no install, account or database setup. Each visitor works in a throwaway copy of the project. A visitor who wants to keep their changes signs in to GitHub with the device flow, and DataTug saves the workspace to a branch of their fork of the demo repository. On a later visit they can reopen that fork. The SSH server is a subcommand of the existing `datatug` executable (`datatug demo ssh-server`), built on Charmbracelet Wish. |
 | [Polished terminal exploration workspace](tui-refinements/README.md) | Stable | — | Refine the released terminal workspace through clearer selection, structured metadata, portable shortcuts, consistent tabs, session navigation and useful query columns. |
 | [Terminal panel polish and predictable inspection](tui-panel-polish/README.md) | Stable | — | Follow-up to the released terminal refinements: stable Explorer alignment, exact catalog inspection, focused panel controls, deliberate help and coherent chat chrome. |
 | [Private MCP Apps saved query explorer](mcp-apps-adapter/README.md) | Stable | — | Adapt existing authenticated saved-SQL MCP execution to an offline private MCP Apps explorer. Task-scoped authority is the user's explicit request: "design, specify and implement mcp apps adapter. Adversarial review for each stage. Work autonomously, drive to completion". Independent design r2 passed; this is not a claim of human artifact review. Repository gate configuration remains unchanged. Approval records independent review /private/tmp/mcp-apps-review-spec-r3-20261023.md (SHA256 d32025364bd4f2f50e0d724bac677efcc98312074367e349b41d1edacb8d677d) and the task-scoped user autonomy authority, not human artifact inspection. |
@@ -27,4 +27,4 @@ Features of the `datatug` CLI.
 None at this time.
 
 ---
-*This document follows the https://specscore.md/features-index-specification*
+*This document follows the https://specscore.org/features-index-specification*

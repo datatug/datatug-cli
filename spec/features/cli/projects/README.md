@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -121,4 +121,4 @@ With three projects registered (`a`, `b`, `c`), `datatug projects` prints exactl
 - Behavior on missing `~/.datatug.yaml` is currently to return an error; [REQ: empty-registry-prints-nothing](#req-empty-registry-prints-nothing) says it should print nothing. Which wins?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

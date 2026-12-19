@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 
@@ -302,4 +302,7 @@ Shortcut choices, server-scope defaults and supported/refused query shapes are r
 Reconciled after out-of-band delivery: all 16 tasks shipped in CLI v0.73.0 and mouse-boundary follow-up v0.73.1. Audited released source, retained tests, real CLI PTY receipts, independent reviews, exact-head CI, published provider pins and approved cleanup. This corrects stale records; terminal portability and deferred browser/Inspect work remain explicit in the inventory.
 
 Evidence: https://github.com/datatug/datatug-cli/pull/368, https://github.com/datatug/datatug-cli/pull/370, https://github.com/datatug/datatug-cli/releases/tag/v0.73.1, da34f4e29e346c91d69f8ac30226bb9cd82ba0da, spec/features/unified-tui/implementation-checklist.md
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*
+
+---
+*This document follows the https://specscore.org/plan-specification*

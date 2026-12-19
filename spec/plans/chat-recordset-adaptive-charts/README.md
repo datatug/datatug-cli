@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Draft
 ---
 # Plan: Phase 6 RecordSet charts and adaptive views
@@ -88,4 +88,4 @@ Exercise real Chinook and restored sessions in a TTY, run broad checks and indep
 None at this time.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

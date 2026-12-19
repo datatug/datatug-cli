@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -125,4 +125,4 @@ Run from any working directory, the command MUST write to `$HOME/.datatug.yaml`,
 - Should successful registration print the resolved path to stdout for confirmation, or stay silent for scripting?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

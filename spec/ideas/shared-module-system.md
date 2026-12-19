@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/idea-specification
+format: https://specscore.org/idea-specification
 status: Approved
 ---
 
@@ -70,4 +70,4 @@ A timeboxed extraction: a standalone module library (seeded from ingitdb-cli's p
 - Does ingitdb refactor its existing root-collections/namespace implementation onto the shared library, or merely stay format-compatible with it?
 
 ---
-*This document follows the https://specscore.md/idea-specification*
+*This document follows the https://specscore.org/idea-specification*

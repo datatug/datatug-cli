@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/plan-specification
+format: https://specscore.org/plan-specification
 status: Implemented
 ---
 
@@ -89,4 +89,4 @@ Wire the shared `--git=<none|stage|commit>` flag (from the `mutation-git-integra
 - **Dependency risk (Task 9):** Task 9 requires the cross-repo `mutation-git-integration` capability and should be sequenced after it lands. If that capability slips, Task 9 is treated as **blocked on the dependency** rather than reimplemented with a throwaway local helper — its availability is a precondition for Task 9.
 
 ---
-*This document follows the https://specscore.md/plan-specification*
+*This document follows the https://specscore.org/plan-specification*

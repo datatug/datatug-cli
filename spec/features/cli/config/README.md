@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -106,4 +106,4 @@ Running `datatug config` MUST NOT create `~/.datatug.yaml` if it does not exist,
 The native persistent `--config /absolute/path/settings.yaml` flag selects the settings file before command execution. It applies to `projects add`, `db add`, and `serve` through the same shared settings loader and writer. The parent directory must exist; relative paths are rejected. Omitting the flag preserves `~/.datatug.yaml`. An explicit configuration file supports isolated project registration and local acceptance without changing HOME or the user's settings.
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

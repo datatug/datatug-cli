@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -162,4 +162,4 @@ If `dtstate` cannot be read (missing file, corrupt YAML), the TUI still launches
 - The parent-level `--tui` flag exists but has no documented effect on non-`ui` subcommands. Should it be removed or pinned to a specific meaning?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

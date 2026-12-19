@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -105,4 +105,4 @@ Subcommands that operate on a specific dataset MUST accept `--dataset <id>` to i
 - Should `dataset list` (currently the standalone [`datasets`](../datasets/README.md)) move under this parent in the same migration?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

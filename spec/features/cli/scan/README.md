@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -495,4 +495,4 @@ Every name that `--env`, `--db` or `--dbmodel` accepts is a name every route of 
 - The flag `--server` (`-s`) refers to a database host, not an HTTP server; the parent CLI also has `-s` used differently in other commands. Should there be a shared-flag REQ for what `-s` means?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

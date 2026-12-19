@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Implementing
 ---
 
@@ -260,4 +260,4 @@ Sending SIGINT to a running `datatug serve` causes the process to exit `0` withi
 - Today `--host` shadows the parent CLI's `-h`/`--help`. Should the short alias change to something else?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

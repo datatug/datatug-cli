@@ -1,5 +1,5 @@
 ---
-format: https://specscore.md/feature-specification
+format: https://specscore.org/feature-specification
 status: Approved
 ---
 
@@ -116,4 +116,4 @@ Every AC has a concrete CLI surface (an interactive subcommand, printed SQL, tab
 - In manual-apply mode, is the apply action a command word, an empty-line submit, or a configurable hotkey?
 
 ---
-*This document follows the https://specscore.md/feature-specification*
+*This document follows the https://specscore.org/feature-specification*

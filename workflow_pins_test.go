@@ -51,12 +51,18 @@ func TestPinnedAction(t *testing.T) {
 
 func TestRefreshRepairRunsOnlyTrustedCode(t *testing.T) {
 	const file = "renovate-copilot-fix.yml"
-	job := readWorkflow(t, file).Jobs["refresh-repair"]
+	wf := readWorkflow(t, file)
+	fix := map[string]string{"actions": "read", "contents": "read", "issues": "write", "pull-requests": "read"}
+	if !reflect.DeepEqual(wf.Jobs["request-fix"].Permissions, fix) {
+		t.Fatal("only request-fix needs issue write access")
+	}
+	job := wf.Jobs["refresh-repair"]
 	for _, guard := range []string{
 		"github.event_name == 'workflow_run'",
 		"github.event.workflow_run.conclusion == 'success'",
 		"github.event.workflow_run.head_repository.full_name == github.repository",
 		"github.event.workflow_run.path == '.github/workflows/golangci.yml'",
+		"github.event.workflow_run.path == '.github/workflows/go-github-major-migration.lock.yml'",
 		"github.event.workflow_run.event == 'pull_request'",
 		"startsWith(github.event.workflow_run.head_branch, 'renovate/')",
 		"github.event.workflow_run.event == 'push'",

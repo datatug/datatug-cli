@@ -44,10 +44,11 @@ func TestPublicReleasePublisherUsesExactRepositoryAppToken(t *testing.T) {
 	if !reflect.DeepEqual(job.Permissions, map[string]string{"contents": "read"}) {
 		t.Fatalf("source token permissions widened: %v", job.Permissions)
 	}
-	tokenFound, publishFound := false, false
+	checkoutFound, tokenFound, publishFound := false, false, false
 	for _, step := range job.Steps {
 		if strings.HasPrefix(step.Uses, "actions/checkout@") {
-			if step.Uses != "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" {
+			checkoutFound = true
+			if !pinnedAction(step.Uses, "actions/checkout") {
 				t.Fatal("publisher checkout action must stay pinned")
 			}
 			if step.With["persist-credentials"] != "false" {
@@ -56,8 +57,8 @@ func TestPublicReleasePublisherUsesExactRepositoryAppToken(t *testing.T) {
 		}
 		if step.ID == "public-release-token" {
 			tokenFound = true
-			if step.Uses != "actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e" {
-				t.Fatalf("unpinned App action: %s", step.Uses)
+			if step.Uses != appTokenPin(t) {
+				t.Fatalf("expected package publisher App action pin, got %s", step.Uses)
 			}
 			want := map[string]string{"client-id": "Iv23li26w131Kv6u3IdM", "private-key": "${{ secrets.SNEAT_RELEASER_PRIVATE_KEY }}", "owner": "datatug", "repositories": "datatug", "permission-contents": "write"}
 			if !reflect.DeepEqual(step.With, want) {
@@ -80,8 +81,8 @@ func TestPublicReleasePublisherUsesExactRepositoryAppToken(t *testing.T) {
 			}
 		}
 	}
-	if !tokenFound || !publishFound {
-		t.Fatal("scoped token or publisher step absent")
+	if !checkoutFound || !tokenFound || !publishFound {
+		t.Fatal("checkout, scoped token or publisher step absent")
 	}
 }
 
@@ -91,7 +92,7 @@ func TestDependencyReleaseClassifierAndGateWiring(t *testing.T) {
 	if classifier.Timeout != 2 || !reflect.DeepEqual(classifier.Permissions, map[string]string{"contents": "read"}) || classifier.Secrets != nil {
 		t.Fatal("classifier must be bounded, read-only and carry no secrets")
 	}
-	if len(classifier.Steps) != 2 || classifier.Steps[0].Uses != "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" || !strings.Contains(classifier.Steps[1].Run, `python3 scripts/release-dependency-bump.py < "$GITHUB_EVENT_PATH"`) {
+	if len(classifier.Steps) != 2 || !pinnedAction(classifier.Steps[0].Uses, "actions/checkout") || !strings.Contains(classifier.Steps[1].Run, `python3 scripts/release-dependency-bump.py < "$GITHUB_EVENT_PATH"`) {
 		t.Fatal("classifier must invoke the tested script without interpolating commit text")
 	}
 	release := workflow.Jobs["release"]

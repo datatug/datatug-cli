@@ -70,6 +70,7 @@ jobs:
         run: |
           set -euo pipefail
           bash scripts/test-ci-scope.sh
+          python3 -m unittest discover -s scripts -p 'test_refresh_renovate.py'
           command -v shellcheck >/dev/null || { echo "shellcheck is not installed on this runner" >&2; exit 1; }
           shellcheck -x scripts/ci-scope.sh scripts/test-ci-scope.sh
       - name: Determine scopes

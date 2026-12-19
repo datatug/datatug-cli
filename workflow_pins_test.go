@@ -57,6 +57,10 @@ func TestRefreshRepairRunsOnlyTrustedCode(t *testing.T) {
 		"github.event.workflow_run.conclusion == 'success'",
 		"github.event.workflow_run.head_repository.full_name == github.repository",
 		"github.event.workflow_run.path == '.github/workflows/golangci.yml'",
+		"github.event.workflow_run.event == 'pull_request'",
+		"startsWith(github.event.workflow_run.head_branch, 'renovate/')",
+		"github.event.workflow_run.event == 'push'",
+		"github.event.workflow_run.head_branch == github.event.repository.default_branch",
 	} {
 		if !strings.Contains(job.If, guard) {
 			t.Fatalf("missing refresh guard %s", guard)

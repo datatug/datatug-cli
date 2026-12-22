@@ -30,7 +30,7 @@ func TestIdleWatcher(t *testing.T) {
 		t.Fatal("a request must be served and count as activity")
 	}
 
-	tick, done := make(chan time.Time), make(chan struct{})
+	tick, done := make(chan time.Time, 2), make(chan struct{})
 	shutdowns := make(chan struct{}, 2)
 	finished := make(chan struct{})
 	go func() { w.watch(done, tick, func() { shutdowns <- struct{}{} }); close(finished) }()
@@ -44,7 +44,8 @@ func TestIdleWatcher(t *testing.T) {
 
 	stopped := make(chan struct{})
 	done2 := make(chan struct{})
-	go func() { w.watch(done2, tick, func() { t.Error("unexpected shutdown") }); close(stopped) }()
+	tick2 := make(chan time.Time)
+	go func() { w.watch(done2, tick2, func() { t.Error("unexpected shutdown") }); close(stopped) }()
 	close(done2)
 	<-stopped
 }

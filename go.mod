@@ -63,7 +63,6 @@ require (
 	github.com/go-git/go-git/v5 v5.19.2
 	github.com/go-sql-driver/mysql v1.10.0
 	github.com/gofrs/flock v0.13.2
-	github.com/google/go-github/v93 v93.0.0
 	github.com/google/go-github/v94 v94.0.0
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.3

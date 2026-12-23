@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 	"golang.org/x/oauth2"
 )
 
@@ -17,7 +17,7 @@ var (
 
 // githubClient returns a GitHub API client that authenticates with token.
 func githubClient(ctx context.Context, token *oauth2.Token) (*github.Client, error) {
-	client, err := githubNewClient(github.WithHTTPClient(oauth2.NewClient(ctx, oauth2.StaticTokenSource(token))))
+	client, err := githubNewClient(github.WithTokenSource(oauth2.StaticTokenSource(token)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to create GitHub client: %w", err)
 	}

@@ -1005,6 +1005,14 @@ func TestOpenDestinationErrors(t *testing.T) {
 	if _, err := c.Open(context.Background(), aliceFork, filepath.Join(root, "existing-file"), project); err == nil || !strings.Contains(err.Error(), "is not a directory") {
 		t.Fatalf("Open() = %v", err)
 	}
+	t.Run("resolve-parent", func(t *testing.T) {
+		original := cloneParentEvalSymlinks
+		t.Cleanup(func() { cloneParentEvalSymlinks = original })
+		cloneParentEvalSymlinks = func(string) (string, error) { return "", errors.New("resolve failed") }
+		if _, err := c.Open(context.Background(), aliceFork, filepath.Join(root, "repo"), project); err == nil || !strings.Contains(err.Error(), "resolve clone destination") {
+			t.Fatalf("Open() = %v", err)
+		}
+	})
 	if _, err := c.Open(context.Background(), aliceFork, filepath.Join(root, "existing-file", "subdir"), project); err == nil || !strings.Contains(err.Error(), "inspect clone destination") {
 		t.Fatalf("Open() = %v", err)
 	}

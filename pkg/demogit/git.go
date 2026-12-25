@@ -28,6 +28,8 @@ import (
 
 const gitAuthUser = "x-access-token"
 
+var cloneParentEvalSymlinks = filepath.EvalSymlinks
+
 // go-git selects a transport through its process-wide registry. Install one
 // adapter at initialization. Only demogit sessions select a custom client.
 func init() {
@@ -322,7 +324,7 @@ func (c *Client) Open(ctx context.Context, fork Repo, destDir, projectDir string
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return "", fmt.Errorf("prepare clone destination: %w", err)
 	}
-	parent, err = filepath.EvalSymlinks(parent)
+	parent, err = cloneParentEvalSymlinks(parent)
 	if err != nil {
 		return "", fmt.Errorf("resolve clone destination: %w", err)
 	}

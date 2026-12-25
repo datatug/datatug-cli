@@ -455,7 +455,15 @@ func TestServer_PTYContractEnvTermClampingAndCanary(t *testing.T) {
 	if _, err := time.Parse(time.RFC3339, gotFlags["--deadline"]); err != nil {
 		t.Fatalf("deadline %q is not RFC3339: %v", gotFlags["--deadline"], err)
 	}
-	if rep.Cwd != gotFlags["--workspace"] {
+	canonicalTemp, err := filepath.EvalSymlinks(os.TempDir())
+	if err != nil {
+		t.Fatalf("resolve temp directory: %v", err)
+	}
+	workspace := gotFlags["--workspace"]
+	if rel, err := filepath.Rel(os.TempDir(), workspace); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		workspace = filepath.Join(canonicalTemp, rel)
+	}
+	if rep.Cwd != workspace {
 		t.Fatalf("cwd %q != workspace %q", rep.Cwd, gotFlags["--workspace"])
 	}
 

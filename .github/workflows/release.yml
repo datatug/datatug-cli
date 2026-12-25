@@ -51,7 +51,7 @@ jobs:
   release:
     needs: dependency-release
     # Pin the released private-dependency and macOS signing contract.
-    uses: strongo/cicd/.github/workflows/release.yml@2bdae34f0ce4f8c428e4040c01ec53e503e436d8 # v1.27.12
+    uses: strongo/cicd/.github/workflows/release.yml@d1dbaa8b3582aaba756a3e54d254cfdd93adeace # v1.28.0
     permissions:
       contents: write
       # Read exact-head CI results and dispatch the exact-tag native build.

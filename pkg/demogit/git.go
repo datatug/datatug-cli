@@ -322,6 +322,10 @@ func (c *Client) Open(ctx context.Context, fork Repo, destDir, projectDir string
 	if err := os.MkdirAll(parent, 0o700); err != nil {
 		return "", fmt.Errorf("prepare clone destination: %w", err)
 	}
+	parent, err = filepath.EvalSymlinks(parent)
+	if err != nil {
+		return "", fmt.Errorf("resolve clone destination: %w", err)
+	}
 	// Publish only after validation. A private sibling directory lets cleanup
 	// remove the clone even when another caller uses the same destination.
 	checkout, err := os.MkdirTemp(parent, ".datatug-demo-")

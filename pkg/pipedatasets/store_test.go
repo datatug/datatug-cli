@@ -222,8 +222,9 @@ func TestListUnreadableFolder(t *testing.T) {
 func TestLockFailure(t *testing.T) {
 	s := newTestStore(t)
 	require.NoError(t, s.ensure())
-	require.NoError(t, os.Mkdir(filepath.Join(s.Dir(), "x.lock"), 0o700))
-	_, err := s.lock("x")
+	// An absent parent makes opening the lock fail on every platform; some
+	// systems permit flock on a directory opened read-only.
+	_, err := s.lock("missing-parent/x")
 	assert.ErrorIs(t, err, ErrUnsafeRoot)
 	file := filepath.Join(t.TempDir(), "file")
 	require.NoError(t, os.WriteFile(file, nil, 0o600))

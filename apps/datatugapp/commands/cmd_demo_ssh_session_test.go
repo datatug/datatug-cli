@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -636,6 +637,9 @@ func TestDemoSSHSessionCleanupMode(t *testing.T) {
 	})
 
 	t.Run("streams batches without following symlinks and opens locked dirs", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("SSH demo workspace cleanup is implemented only on Linux")
+		}
 		root := t.TempDir()
 		outside := filepath.Join(root, "outside")
 		if err := os.MkdirAll(outside, 0o700); err != nil {
@@ -663,6 +667,8 @@ func TestDemoSSHSessionCleanupMode(t *testing.T) {
 		if err := os.Symlink(outside, filepath.Join(target, "escape-link")); err != nil {
 			t.Fatal(err)
 		}
+		// Restore permissions if the cleanup under test fails before removing the directory.
+		t.Cleanup(func() { _ = os.Chmod(sub, 0o700) })
 		// Lock subdir to test chmod recovery during cleanup.
 		if err := os.Chmod(sub, 0o000); err != nil {
 			t.Fatal(err)
@@ -691,6 +697,9 @@ func TestDemoSSHSessionCleanupMode(t *testing.T) {
 	})
 
 	t.Run("removes deeply nested Git metadata", func(t *testing.T) {
+		if runtime.GOOS != "linux" {
+			t.Skip("SSH demo workspace cleanup is implemented only on Linux")
+		}
 		target := filepath.Join(t.TempDir(), validHex)
 		refDir := filepath.Join(target, "repo", ".git", "refs", "heads", strings.Repeat("d/", 126))
 		if err := os.MkdirAll(refDir, 0o700); err != nil {

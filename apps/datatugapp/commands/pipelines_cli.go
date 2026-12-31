@@ -52,7 +52,7 @@ var writerIsTerminal = func(w io.Writer) bool {
 
 // addPipelinesFlags adds the flags every pipes/pipelines command has.
 func addPipelinesFlags(cmd *cobra.Command) {
-	cmd.Flags().StringP(pipelinesProjectFlag, "p", "", "Project folder or registered project id (default: the current folder)")
+	cmd.Flags().StringP(pipelinesProjectFlag, "p", ".", "Project folder or registered project ID. Defaults to the current folder")
 	cmd.Flags().Bool(pipelinesJSONFlag, false, "Write the result as one JSON document on stdout")
 }
 

@@ -168,6 +168,25 @@ func TestPipelinesValidateReportsEveryProblemWithItsLocation(t *testing.T) {
 	assert.NotEmpty(t, stderr)
 }
 
+func TestPipelinesDefaultToCurrentFolder(t *testing.T) {
+	dir := queriesProject(t)
+	require.NoError(t, os.CopyFS(dir, os.DirFS(filepath.Join("..", "..", "..", "pkg", "pipelines", "testdata", "email"))))
+	t.Chdir(dir)
+	require.NoError(t, os.MkdirAll("pipelines/customer-emails", 0o755))
+	require.NoError(t, os.WriteFile("pipelines/customer-emails/pipeline.yaml", []byte(cliEmailPipeline), 0o644))
+
+	for _, tc := range []struct{ command, want string }{
+		{"pipe", "mask-email"},
+		{"pipeline", "customer-emails"},
+	} {
+		t.Run(tc.command, func(t *testing.T) {
+			stdout, stderr, code := runCLI(t, "", tc.command, "list")
+			require.Equal(t, 0, code, stderr)
+			assert.Contains(t, stdout, tc.want)
+		})
+	}
+}
+
 func TestPipelinesListAndShow(t *testing.T) {
 	dir := pipelinesProject(t, nil)
 	_, stderr, code := pipelinesCLI(t, "pipeline", "list")

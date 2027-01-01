@@ -139,6 +139,7 @@ jobs:
           GH_AW_INFO_AGENT_VERSION: "1.0.87"
           GH_AW_INFO_CLI_VERSION: "v0.89.21"
           GH_AW_INFO_WORKFLOW_NAME: "Renovate go-github semantic-major migration"
+          GH_AW_INFO_WORKFLOW_ID: ${{ github.repository }}/.github/workflows/go-github-major-migration.lock.yml@${{ github.ref }}
           GH_AW_INFO_EXPERIMENTAL: "false"
           GH_AW_INFO_SUPPORTS_TOOLS_ALLOWLIST: "true"
           GH_AW_INFO_STAGED: "false"

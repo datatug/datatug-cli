@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/go-github/v93/github"
+	"github.com/google/go-github/v94/github"
 )
 
 // New returns a client that authenticates with token. token is never logged,
@@ -55,8 +55,11 @@ func New(cfg Config, token string) *Client {
 func (c *Client) apiClient() (*github.Client, error) {
 	options := []github.ClientOptionsFunc{
 		github.WithURLs(&c.cfg.APIBaseURL, &c.cfg.APIBaseURL),
-		github.WithHTTPClient(c.cfg.HTTPClient),
+		github.WithTimeout(c.cfg.HTTPClient.Timeout),
 		github.WithDisableRateLimitCheck(),
+	}
+	if c.cfg.HTTPClient.Transport != nil {
+		options = append(options, github.WithTransport(c.cfg.HTTPClient.Transport))
 	}
 	if c.token != "" {
 		options = append(options, github.WithAuthToken(c.token))
